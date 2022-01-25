@@ -24,8 +24,6 @@ namespace OHOS {
 namespace HiviewDFX {
 namespace {
 using ClassInitFunc = std::function<void(napi_env, std::map<const char*, napi_value>&)>;
-const std::string HITRACE_ID_CLASS_NAME = "HiTraceId";
-constexpr int DEFAULT_ATTR_VALUE = 0;
 
 const std::string HITRACE_FLAG_ENUM_NAME = "HiTraceFlag";
 constexpr int DEFAULT_HITRACE_FLAG = 0;
@@ -132,24 +130,6 @@ void InitHiTraceCommunicationModeEnum(napi_env env,
     commuicationModeMap["DEVICE"] = deviceMode;
 }
 
-void InitHiTraceIdClass(napi_env env,
-    std::map<const char*, napi_value>& traceIdClassMap)
-{
-    napi_value chainId = nullptr;
-    napi_create_int32(env, DEFAULT_ATTR_VALUE, &chainId);
-    napi_value spandId = nullptr;
-    napi_create_int32(env, DEFAULT_ATTR_VALUE, &spandId);
-    napi_value parentSpanId = nullptr;
-    napi_create_int32(env, DEFAULT_ATTR_VALUE, &parentSpanId);
-    napi_value flags = nullptr;
-    napi_create_int64(env, DEFAULT_ATTR_VALUE, &flags);
-    
-    traceIdClassMap["chainId"] = chainId;
-    traceIdClassMap["spandId"] = chainId;
-    traceIdClassMap["parentSpanId"] = chainId;
-    traceIdClassMap["flags"] = chainId;
-}
-
 void InitConstClassByName(napi_env env, napi_value exports, std::string name)
 {
     std::map<const char*, napi_value> propertyMap;
@@ -159,8 +139,6 @@ void InitConstClassByName(napi_env env, napi_value exports, std::string name)
         InitHiTraceTracePointTypeEnum(env, propertyMap);
     } else if (name == HITRACE_COMMUNICATION_MODE_ENUM_NAME) {
         InitHiTraceCommunicationModeEnum(env, propertyMap);
-    } else if (name == HITRACE_ID_CLASS_NAME) {
-        InitHiTraceIdClass(env, propertyMap);
     } else {
         return;
     }
@@ -181,7 +159,6 @@ napi_value InitNapiClass(napi_env env, napi_value exports)
     InitConstClassByName(env, exports, HITRACE_FLAG_ENUM_NAME);
     InitConstClassByName(env, exports, HITRACE_TRACE_POINT_TYPE_ENUM_NAME);
     InitConstClassByName(env, exports, HITRACE_COMMUNICATION_MODE_ENUM_NAME);
-    InitConstClassByName(env, exports, HITRACE_ID_CLASS_NAME);
     return exports;
 }
 } // namespace HiviewDFX

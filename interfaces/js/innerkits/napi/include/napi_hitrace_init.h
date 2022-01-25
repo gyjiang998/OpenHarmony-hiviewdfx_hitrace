@@ -25,4 +25,4 @@ napi_value InitNapiClass(napi_env env, napi_value exports);
 } // namespace HiviewDFX
 } // namespace OHOS
 
-#endif //HIVIEWDFX_NAPI_HITRACE_INIT_H
+#endif // HIVIEWDFX_NAPI_HITRACE_INIT_H

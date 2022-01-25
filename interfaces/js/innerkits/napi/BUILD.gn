@@ -26,6 +26,8 @@ ohos_shared_library("hitrace_napi") {
   sources = [
     "./src/napi_hitrace_init.cpp",
     "./src/napi_hitrace_js.cpp",
+    "./src/napi_hitrace_native_call_wrapper.cpp",
+    "./src/napi_hitrace_util.cpp",
   ]
 
   deps = [

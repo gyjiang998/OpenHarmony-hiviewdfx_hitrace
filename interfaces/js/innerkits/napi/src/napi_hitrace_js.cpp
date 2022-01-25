@@ -16,116 +16,160 @@
 #include "napi_hitrace_init.h"
 
 #include "hilog/log.h"
+#include "napi_hitrace_param.h"
+#include "napi_hitrace_util.h"
+#include "napi_hitrace_native_call_wrapper.h"
 
 using namespace OHOS::HiviewDFX;
 
 namespace {
     constexpr HiLogLabel LABEL = { LOG_CORE, 0xD002D03, "HiTrace_NAPI" };
-    constexpr size_t ONE_PARAMETER   = 1;
-    constexpr size_t TWO_PARAMETERS   = 2;
-    constexpr size_t FOUR_PARAMETERS  = 4;
 }
 
-static napi_value HiTraceBegin(napi_env env, napi_callback_info info)
+static napi_value Begin(napi_env env, napi_callback_info info)
 {
-    size_t paramNum = TWO_PARAMETERS;
-    napi_value params[TWO_PARAMETERS] = {0};
-    napi_value thisArg = nullptr;
-    void* data = nullptr;
-    NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
-    HiLog::Error(LABEL, "HiTraceBegin");
-
-    napi_value result = nullptr;
-    return result;
-}
-
-static napi_value HiTraceEnd(napi_env env, napi_callback_info info)
-{
-    size_t paramNum = ONE_PARAMETER;
-    napi_value params[ONE_PARAMETER] = {0};
+    size_t paramNum = ParamNum::TOTAL_TWO;
+    napi_value params[ParamNum::TOTAL_TWO] = {0};
     napi_value thisArg = nullptr;
     void* data = nullptr;
     NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
 
-    napi_value result = nullptr;
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    if (paramNum != ParamNum::TOTAL_ONE && paramNum != ParamNum::TOTAL_TWO) {
+        HiLog::Error(LABEL,
+            "failed to begin a new trace, count of parameters is invalid.");
+        return result;
+    }
+    NapiHiTraceNativeCallWrapper::Begin(env, paramNum, params, result);
     return result;
 }
 
-static napi_value HiTraceGetId(napi_env env, napi_callback_info info)
+static napi_value End(napi_env env, napi_callback_info info)
 {
-    napi_value result = nullptr;
-    return result;
-}
-
-static napi_value HiTraceSetId(napi_env env, napi_callback_info info)
-{
-    size_t paramNum = ONE_PARAMETER;
-    napi_value params[ONE_PARAMETER] = {0};
+    size_t paramNum = ParamNum::TOTAL_ONE;
+    napi_value params[ParamNum::TOTAL_ONE] = {0};
     napi_value thisArg = nullptr;
     void* data = nullptr;
     NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
 
-    napi_value result = nullptr;
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    if (paramNum != ParamNum::TOTAL_ONE) {
+        HiLog::Error(LABEL,
+            "failed to end trace by trace id, count of parameters is not 1.");
+        return result;
+    }
+    NapiHiTraceNativeCallWrapper::End(env, params, result);
     return result;
 }
 
-static napi_value HiTraceClearId(napi_env env, napi_callback_info info)
+static napi_value GetId(napi_env env, napi_callback_info info)
 {
-    napi_value result = nullptr;
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    NapiHiTraceNativeCallWrapper::GetId(env, result);
     return result;
 }
 
-static napi_value HiTraceCreateSpan(napi_env env, napi_callback_info info)
+static napi_value SetId(napi_env env, napi_callback_info info)
 {
-    napi_value result = nullptr;
-    return result;
-}
-
-static napi_value HiTraceTracePoint(napi_env env, napi_callback_info info)
-{
-    size_t paramNum = FOUR_PARAMETERS;
-    napi_value params[FOUR_PARAMETERS] = {0};
+    size_t paramNum = ParamNum::TOTAL_ONE;
+    napi_value params[ParamNum::TOTAL_ONE] = {0};
     napi_value thisArg = nullptr;
     void* data = nullptr;
     NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
 
-    napi_value result = nullptr;
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    if (paramNum != ParamNum::TOTAL_ONE && paramNum != ParamNum::TOTAL_TWO) {
+        HiLog::Error(LABEL,
+            "failed to set a new id for a trace, count of parameters is not 1.");
+        return result;
+    }
+    NapiHiTraceNativeCallWrapper::SetId(env, params, result);
     return result;
 }
 
-static napi_value HiTraceIdIsValid(napi_env env, napi_callback_info info)
+static napi_value ClearId(napi_env env, napi_callback_info info)
 {
-    size_t paramNum = ONE_PARAMETER;
-    napi_value params[ONE_PARAMETER] = {0};
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    NapiHiTraceNativeCallWrapper::ClearId(env, result);
+    return result;
+}
+
+static napi_value CreateSpan(napi_env env, napi_callback_info info)
+{
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    NapiHiTraceNativeCallWrapper::CreateSpan(env, result);
+    return result;
+}
+
+static napi_value TracePoint(napi_env env, napi_callback_info info)
+{
+    size_t paramNum = ParamNum::TOTAL_FOUR;
+    napi_value params[ParamNum::TOTAL_FOUR] = {0};
     napi_value thisArg = nullptr;
     void* data = nullptr;
     NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
 
-    napi_value result = nullptr;
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    if (paramNum != ParamNum::TOTAL_FOUR) {
+        HiLog::Error(LABEL,
+            "failed to trace point, count of parameters is not 4.");
+        return result;
+    }
+    NapiHiTraceNativeCallWrapper::TracePoint(env, params, result);
     return result;
 }
 
-static napi_value HiTraceIdIsFlagEnabled(napi_env env, napi_callback_info info)
+static napi_value IsValid(napi_env env, napi_callback_info info)
 {
-    size_t paramNum = TWO_PARAMETERS;
-    napi_value params[TWO_PARAMETERS] = {0};
+    size_t paramNum = ParamNum::TOTAL_ONE;
+    napi_value params[ParamNum::TOTAL_ONE] = {0};
     napi_value thisArg = nullptr;
     void* data = nullptr;
     NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
 
-    napi_value result = nullptr;
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    if (paramNum != ParamNum::TOTAL_ONE) {
+        HiLog::Error(LABEL,
+            "failed to check whether a id is valid or not, count of parameters is not 1.");
+        return result;
+    }
+    NapiHiTraceNativeCallWrapper::IsValid(env, params, result);
     return result;
 }
 
-static napi_value HiTraceIdEnableFlag(napi_env env, napi_callback_info info)
+static napi_value IsFlagEnabled(napi_env env, napi_callback_info info)
 {
-    size_t paramNum = TWO_PARAMETERS;
-    napi_value params[TWO_PARAMETERS] = {0};
+    size_t paramNum = ParamNum::TOTAL_TWO;
+    napi_value params[ParamNum::TOTAL_TWO] = {0};
     napi_value thisArg = nullptr;
     void* data = nullptr;
     NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
 
-    napi_value result = nullptr;
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    if (paramNum != ParamNum::TOTAL_TWO) {
+        HiLog::Error(LABEL,
+            "failed to check whether a flag is enabled in a trace id, count of parameters is not 2.");
+        return result;
+    }
+    NapiHiTraceNativeCallWrapper::IsFlagEnabled(env, params, result);
+    return result;
+}
+
+static napi_value EnableFlag(napi_env env, napi_callback_info info)
+{
+    size_t paramNum = ParamNum::TOTAL_TWO;
+    napi_value params[ParamNum::TOTAL_TWO] = {0};
+    napi_value thisArg = nullptr;
+    void* data = nullptr;
+    NAPI_CALL(env, napi_get_cb_info(env, info, &paramNum, params, &thisArg, &data));
+
+    napi_value result = NapiHitraceUtil::InitUndefinedObj(env);
+    if (paramNum != ParamNum::TOTAL_TWO) {
+        HiLog::Error(LABEL,
+            "failed to enable a flag for a trace id, count of parameters is not 2.");
+        return result;
+    }
+    NapiHiTraceNativeCallWrapper::EnableFlag(env, params, result);
     return result;
 }
 
@@ -133,16 +177,16 @@ EXTERN_C_START
 static napi_value TraceNapiInit(napi_env env, napi_value exports)
 {
     napi_property_descriptor desc[] = {
-        DECLARE_NAPI_FUNCTION("begin", HiTraceBegin),
-        DECLARE_NAPI_FUNCTION("end", HiTraceEnd),
-        DECLARE_NAPI_FUNCTION("getId", HiTraceGetId),
-        DECLARE_NAPI_FUNCTION("setId", HiTraceSetId),
-        DECLARE_NAPI_FUNCTION("clearId", HiTraceClearId),
-        DECLARE_NAPI_FUNCTION("createSpan", HiTraceCreateSpan),
-        DECLARE_NAPI_FUNCTION("tracepoint", HiTraceTracePoint),
-        DECLARE_NAPI_FUNCTION("isValid", HiTraceIdIsValid),
-        DECLARE_NAPI_FUNCTION("isFlagEnabled", HiTraceIdIsFlagEnabled),
-        DECLARE_NAPI_FUNCTION("enableFlag", HiTraceIdEnableFlag),
+        DECLARE_NAPI_FUNCTION("begin", Begin),
+        DECLARE_NAPI_FUNCTION("end", End),
+        DECLARE_NAPI_FUNCTION("getId", GetId),
+        DECLARE_NAPI_FUNCTION("setId", SetId),
+        DECLARE_NAPI_FUNCTION("clearId", ClearId),
+        DECLARE_NAPI_FUNCTION("createSpan", CreateSpan),
+        DECLARE_NAPI_FUNCTION("tracepoint", TracePoint),
+        DECLARE_NAPI_FUNCTION("isValid", IsValid),
+        DECLARE_NAPI_FUNCTION("isFlagEnabled", IsFlagEnabled),
+        DECLARE_NAPI_FUNCTION("enableFlag", EnableFlag),
     };
     NAPI_CALL(env, napi_define_properties(env, exports, sizeof(desc) / sizeof(napi_property_descriptor), desc));
 
