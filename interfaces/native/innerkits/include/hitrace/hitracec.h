@@ -16,7 +16,17 @@
 #ifndef HIVIEWDFX_HITRACE_C_H
 #define HIVIEWDFX_HITRACE_C_H
 
+#ifndef OS_mingw
 #include <endian.h>
+#else
+// windows's byte order
+#define __BYTE_ORDER 1234
+#define __LITTLE_ENDIAN 1234
+#define __BIG_ENDIAN 4321
+#define htobe64(...) 0
+#define be64toh(...) 0
+#endif
+
 #include <stdarg.h>
 #include <stdint.h>
 
