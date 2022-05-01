@@ -24,13 +24,14 @@ ohos_shared_library("libhitrace") {
 
   deps = [ "//base/hiviewdfx/hitrace/frameworks/native:libhitrace_source" ]
 
-  external_deps = [ "hilog_native:libhilog" ]
-
-  output_extension = "so"
   if (build_public_version) {
     install_enable = true
   } else {
     install_enable = false
+  }
+
+  if (current_os != "mingw") {
+    output_extension = "so"
   }
 
   part_name = "hitrace_native"

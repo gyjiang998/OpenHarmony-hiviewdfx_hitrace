@@ -26,9 +26,17 @@ ohos_source_set("libhitrace_source") {
     "hitraceid.cpp",
   ]
 
-  external_deps = [ "hilog_native:libhilog" ]
-
   deps = [ "//utils/native/base:utils" ]
+
+  if (current_os != "mingw") {
+    external_deps = [ "hilog_native:libhilog" ]
+  } else {
+    sources -= [ "hitracec.c" ]
+
+    sources += [ "hitracec_mingw.c" ]
+
+    deps += [ "//base/hiviewdfx/hilog/interfaces/native/innerkits:libhilog" ]
+  }
 
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
