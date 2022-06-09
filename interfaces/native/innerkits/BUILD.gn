@@ -32,7 +32,8 @@ ohos_shared_library("libhitrace") {
   } else {
     install_enable = false
   }
-
+  install_images = [ system_base_dir ]
+  relative_install_dir = "chipset-pub-sdk"
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
 }
@@ -63,4 +64,6 @@ ohos_shared_library("hitrace_meter") {
 
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
+  install_images = [ system_base_dir ]
+  relative_install_dir = "chipset-pub-sdk"
 }
