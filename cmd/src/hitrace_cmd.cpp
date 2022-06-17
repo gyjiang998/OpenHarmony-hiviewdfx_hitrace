@@ -865,6 +865,11 @@ static void InitAllSupportTags()
     g_tagMap["dhfwk"] = { "dhfwk", "Distributed Hardware FWK", HITRACE_TAG_DISTRIBUTED_HARDWARE_FWK, USER, {}};
     g_tagMap["dscreen"] = { "dscreen", "Distributed Screen", HITRACE_TAG_DISTRIBUTED_SCREEN, USER, {}};
     g_tagMap["devicemanager"] = { "devicemanager", "Device Manager", HITRACE_TAG_DEVICE_MANAGER, USER, {}};
+    g_tagMap["screenon"] = { "screenon", "Screen On", HITRACE_TAG_SCREEN_ON, USER, {}};
+    g_tagMap["screenoff"] = { "screenoff", "Screen Off", HITRACE_TAG_SCREEN_OFF, USER, {}};
+    g_tagMap["runninglocklock"] = { "runninglocklock", "Runninglock Lock", HITRACE_TAG_RUNNINGLOCK_LOCK, USER, {}};
+    g_tagMap["runninglockunlock"] = { "runninglockunlock", "Runninglock Unlock",
+        HITRACE_TAG_RUNNINGLOCK_UNLOCK, USER, {}};
     g_tagMap["app"] = { "app", "APP Module", HITRACE_TAG_APP, USER, {}};
     g_tagMap["dcamera"] = { "dcamera", "Distributed Camera", HITRACE_TAG_DISTRIBUTED_CAMERA, USER, {}};
     g_tagMap["zbinder"] = { "zbinder", "OpenHarmony binder communication", 0, KERNEL, {
