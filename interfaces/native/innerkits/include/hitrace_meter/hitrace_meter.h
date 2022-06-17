@@ -49,6 +49,10 @@ constexpr uint64_t HITRACE_TAG_DISTRIBUTED_CAMERA = (1ULL << 51); // Distributed
 constexpr uint64_t HITRACE_TAG_DISTRIBUTED_HARDWARE_FWK = (1ULL << 52); // Distributed hardware fwk tag.
 constexpr uint64_t HITRACE_TAG_GLOBAL_RESMGR = (1ULL << 53); // Global resource manager tag.
 constexpr uint64_t HITRACE_TAG_DEVICE_MANAGER = (1ULL << 54); // Distributed hardware devicemanager tag.
+constexpr uint64_t HITRACE_TAG_SCREEN_ON = (1ULL << 51); // Screen On tag.
+constexpr uint64_t HITRACE_TAG_SCREEN_OFF = (1ULL << 52); // Screen Off tag.
+constexpr uint64_t HITRACE_TAG_RUNNINGLOCK_LOCK = (1ULL << 53); // Runninglock Lock tag.
+constexpr uint64_t HITRACE_TAG_RUNNINGLOCK_UNLOCK = (1ULL << 53); // Runninglock UnLock tag.
 constexpr uint64_t HITRACE_TAG_APP = (1ULL << 62); // App tag.
 
 constexpr uint64_t HITRACE_TAG_LAST = HITRACE_TAG_APP;
