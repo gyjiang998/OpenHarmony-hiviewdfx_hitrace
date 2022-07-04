@@ -59,6 +59,7 @@ ohos_static_library("hitrace_inner") {
 ohos_shared_library("hitrace_meter") {
   public_configs = [ ":hitrace_meter_config" ]
   deps = [
+    "etc:hitrace_etc",
     ":hitrace_inner",
     "//utils/native/base:utils",
   ]
