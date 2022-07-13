@@ -39,6 +39,7 @@ int g_markerFd = -1;
 std::once_flag g_onceFlag;
 
 std::atomic<bool> g_isHitraceMeterInit(false);
+std::atomic<bool> g_isWatchSucc(false);
 std::atomic<uint64_t> g_tagsProperty(HITRACE_TAG_NOT_READY);
 
 const std::string KEY_TRACE_TAG = "debug.hitrace.tags.enableflags";
@@ -100,6 +101,19 @@ uint64_t GetSysParamTags()
     return (tags | HITRACE_TAG_ALWAYS) & HITRACE_TAG_VALID_MASK;
 }
 
+void GetAndWatch()
+{
+    if (!g_isWatchSucc) {
+        g_tagsProperty = GetSysParamTags();
+
+        if (WatchParameter(KEY_TRACE_TAG.c_str(), ParameterChange, nullptr) != 0) {
+            HiLog::Error(LABEL, "WatchParameter %{public}s failed", KEY_TRACE_TAG.c_str());
+            return;
+        }
+        g_isWatchSucc = true;
+    }
+}
+
 // open file "trace_marker".
 void OpenTraceMarkerFile()
 {
@@ -114,12 +128,7 @@ void OpenTraceMarkerFile()
             return;
         }
     }
-    g_tagsProperty = GetSysParamTags();
-
-    if (WatchParameter(KEY_TRACE_TAG.c_str(), ParameterChange, nullptr) != 0) {
-        HiLog::Error(LABEL, "WatchParameter %{public}s failed", KEY_TRACE_TAG.c_str());
-        return;
-    }
+    GetAndWatch();
     g_isHitraceMeterInit = true;
 }
 }; // namespace
@@ -128,6 +137,8 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
 {
     if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
         std::call_once(g_onceFlag, OpenTraceMarkerFile);
+    } else {
+        GetAndWatch();
     }
     if (UNEXPECTANTLY(g_tagsProperty & tag)) {
         // record fomart: "type|pid|name value".
