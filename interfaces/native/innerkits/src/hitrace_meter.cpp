@@ -19,6 +19,7 @@
 #include <fcntl.h>
 #include <fstream>
 #include <mutex>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 #include "securec.h"
@@ -124,6 +125,25 @@ void OpenTraceMarkerFile()
 }
 }; // namespace
 
+static bool CheckFd(int fd)
+{
+    struct stat _stat;
+    bool ret = false;
+    if (!fcntl(fd, F_GETFL)) {
+        if (!fstat(fd, &_stat)) {
+            if (_stat.st_nlink >= 1) {
+                ret = true;
+            } else {
+                HiLog::Error(LABEL, "fd was invalid! fd: %{public}d", fd);
+            }
+        }
+    }
+    if (errno != 0) {
+        HiLog::Error(LABEL, "catch errno: %{public}d", errno);
+    }
+    return ret;
+}
+
 void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const std::string& value)
 {
     if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
@@ -136,7 +156,21 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
         record += (name.size() < NAME_MAX_SIZE) ? name : name.substr(0, NAME_MAX_SIZE);
         record += " " + value;
         if (write(g_markerFd, record.c_str(), record.size()) < 0) {
-            HiLog::Error(LABEL, "write trace_marker failed, %{public}d", errno);
+            HiLog::Error(LABEL, "write trace_marker failed, errno: %{public}d, g_markerFd: %{public}d",
+                errno, g_markerFd);
+            if (CheckFd(g_markerFd)) {
+                close(g_markerFd);
+            }
+            const std::string debugFile = "/sys/kernel/debug/tracing/trace_marker";
+            const std::string traceFile = "/sys/kernel/tracing/trace_marker";
+            g_markerFd = open(debugFile.c_str(), O_WRONLY | O_CLOEXEC);
+            if (g_markerFd == -1) {
+                g_markerFd = open(traceFile.c_str(), O_WRONLY | O_CLOEXEC);
+                if (g_markerFd == -1) {
+                    HiLog::Error(LABEL, "open trace file %{public}s failed: %{public}d", traceFile.c_str(), errno);
+                    g_tagsProperty = 0;
+                }
+            }
         }
     }
 }
@@ -312,7 +346,7 @@ void MiddleTrace(uint64_t label, const string& beforeValue UNUSED_PARAM, const s
     AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
 }
 
-void MiddleTraceDebug(bool isDebug, uint64_t label, const string& beforeValue UNUSED_PARAM, 
+void MiddleTraceDebug(bool isDebug, uint64_t label, const string& beforeValue UNUSED_PARAM,
     const std::string& afterValue)
 {
     if (!isDebug) {
