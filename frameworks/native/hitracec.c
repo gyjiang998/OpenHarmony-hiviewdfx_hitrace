@@ -26,7 +26,7 @@
 
 #undef LOG_DOMAIN
 #undef LOG_TAG
-static const unsigned int LOG_DOMAIN = 0xD002D03;
+static const unsigned int LOG_DOMAIN = 0xD002D33;
 static const char* LOG_TAG = "HiTraceC";
 
 typedef struct HiTraceChainIdStruct {

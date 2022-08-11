@@ -22,7 +22,7 @@
 using namespace OHOS::HiviewDFX;
 
 namespace {
-constexpr HiLogLabel LABEL = { LOG_CORE, 0xD002D03, "HITRACE_JS_NAPI" };
+constexpr HiLogLabel LABEL = { LOG_CORE, 0xD002D33, "HITRACE_JS_NAPI" };
 constexpr uint32_t BUF_SIZE_64 = 64;
 
 bool ParseInt32Param(const napi_env& env, const napi_value& origin, int& dest)
