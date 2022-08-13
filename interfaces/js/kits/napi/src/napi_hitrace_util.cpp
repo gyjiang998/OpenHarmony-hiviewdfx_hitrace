@@ -20,7 +20,7 @@
 namespace OHOS {
 namespace HiviewDFX {
 namespace {
-constexpr HiLogLabel LABEL = { LOG_CORE, 0xD002D03, "HITRACE_UTIL_NAPI" };
+constexpr HiLogLabel LABEL = { LOG_CORE, 0xD002D33, "HITRACE_UTIL_NAPI" };
 constexpr uint32_t UINT32_T_PRO_DEFAULT_VALUE = 0;
 constexpr uint64_t UINT64_T_PRO_DEFAULT_VALUE = 0;
 constexpr uint64_t INVALID_CHAIN_ID = 0;
