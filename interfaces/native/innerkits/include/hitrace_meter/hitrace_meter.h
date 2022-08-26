@@ -64,8 +64,9 @@ constexpr uint64_t HITRACE_TAG_DISTRIBUTED_INPUT = (1ULL << 59); // Distributed 
 constexpr uint64_t HITRACE_TAG_BLUETOOTH = (1ULL << 60); // bluetooth tag.
 constexpr uint64_t HITRACE_TAG_ACCESSIBILITY_MANAGER = (1ULL << 61); // accessibility manager tag.
 constexpr uint64_t HITRACE_TAG_APP = (1ULL << 62); // App tag.
+constexpr uint64_t HITRACE_TAG_NET = (1ULL << 63); // Net tag.
 
-constexpr uint64_t HITRACE_TAG_LAST = HITRACE_TAG_APP;
+constexpr uint64_t HITRACE_TAG_LAST = HITRACE_TAG_NET;
 constexpr uint64_t HITRACE_TAG_NOT_READY = (1ULL << 63); // Reserved for initialization.
 constexpr uint64_t HITRACE_TAG_VALID_MASK = ((HITRACE_TAG_LAST - 1) | HITRACE_TAG_LAST);
 
