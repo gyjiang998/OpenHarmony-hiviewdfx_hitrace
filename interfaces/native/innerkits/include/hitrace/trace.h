@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,8 +16,6 @@
 #ifndef HIVIEWDFX_HITRACE_H
 #define HIVIEWDFX_HITRACE_H
 
-#include "hitrace/hitrace.h"
-#include "hitrace/hitracec.h"
-#include "hitrace/hitraceid.h"
+#include "hitrace/tracechain.h"
 
 #endif // HIVIEWDFX_HITRACE_H
