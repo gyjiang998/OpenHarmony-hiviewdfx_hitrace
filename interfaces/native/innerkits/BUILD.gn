@@ -50,7 +50,7 @@ ohos_static_library("hitrace_inner") {
     "init:libbeget_proxy",
     "init:libbegetutil",
   ]
-
+  include_dirs = [ "//third_party/bounds_checking_function/include" ]
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
 }
