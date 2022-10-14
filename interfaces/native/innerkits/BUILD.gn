@@ -26,11 +26,14 @@ ohos_shared_library("libhitracechain") {
 
   external_deps = [ "hilog_native:libhilog" ]
 
-  output_extension = "so"
   if (build_public_version) {
     install_enable = true
   } else {
     install_enable = false
+  }
+
+  if (current_os == "ohos") {
+    output_extension = "so"
   }
 
   part_name = "hitrace_native"
@@ -45,11 +48,19 @@ config("hitrace_meter_config") {
 ohos_static_library("hitrace_inner") {
   sources = [ "src/hitrace_meter.cpp" ]
   public_configs = [ ":hitrace_meter_config" ]
-  external_deps = [
-    "hilog_native:libhilog",
-    "init:libbeget_proxy",
-    "init:libbegetutil",
-  ]
+  external_deps = [ "hilog_native:libhilog" ]
+
+  if (current_os != "mingw" && current_os != "mac") {
+    external_deps += [
+      "init:libbeget_proxy",
+      "init:libbegetutil",
+    ]
+  }
+
+  if (current_os == "mac") {
+    sources -= [ "src/hitrace_meter.cpp" ]
+    sources += [ "src/hitrace_meter_mac.cpp" ]
+  }
 
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
@@ -63,7 +74,9 @@ ohos_shared_library("hitrace_meter") {
   ]
   external_deps = [ "c_utils:utils" ]
   include_dirs = [ "//commonlibrary/c_utils/base/include" ]
-  output_extension = "so"
+  if (current_os == "ohos") {
+    output_extension = "so"
+  }
 
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
