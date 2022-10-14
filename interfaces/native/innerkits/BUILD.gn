@@ -48,7 +48,10 @@ config("hitrace_meter_config") {
 ohos_static_library("hitrace_inner") {
   sources = [ "src/hitrace_meter.cpp" ]
   public_configs = [ ":hitrace_meter_config" ]
-  external_deps = [ "hilog_native:libhilog" ]
+  external_deps = [
+    "c_utils:utils",
+    "hilog_native:libhilog",
+  ]
 
   if (current_os != "mingw" && current_os != "mac") {
     external_deps += [
