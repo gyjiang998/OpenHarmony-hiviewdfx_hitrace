@@ -62,6 +62,12 @@ ohos_static_library("hitrace_inner") {
     sources += [ "src/hitrace_meter_mac.cpp" ]
   }
 
+  if (current_os == "mingw") {
+    sources -= [ "src/hitrace_meter.cpp" ]
+    sources += [ "src/hitrace_meter_mingw.cpp" ]
+    libs = [ "psapi" ]
+  }
+
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
 }
