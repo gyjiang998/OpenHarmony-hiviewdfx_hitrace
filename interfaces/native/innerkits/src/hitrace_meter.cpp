@@ -106,6 +106,7 @@ void OpenTraceMarkerFile()
 {
     const std::string debugFile = "/sys/kernel/debug/tracing/trace_marker";
     const std::string traceFile = "/sys/kernel/tracing/trace_marker";
+
     g_markerFd = open(debugFile.c_str(), O_WRONLY | O_CLOEXEC);
     if (g_markerFd == -1) {
         HiLog::Error(LABEL, "open trace file %{public}s failed: %{public}d", debugFile.c_str(), errno);
@@ -141,7 +142,7 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
     }
     if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST) == false)) {
         RegisterParamWatcher();
-    }    
+    }
     if (UNEXPECTANTLY(g_tagsProperty & tag)) {
         // record fomart: "type|pid|name value".
         std::string record = g_markTypes[type] + "|";
