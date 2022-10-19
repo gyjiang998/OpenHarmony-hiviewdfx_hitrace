@@ -112,8 +112,8 @@ void OpenTraceMarkerFile()
         g_markerFd = open(traceFile.c_str(), O_WRONLY | O_CLOEXEC);
         if (g_markerFd == -1) {
             HiLog::Error(LABEL, "open trace file %{public}s failed: %{public}d", traceFile.c_str(), errno);
-            __atomic_clear(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST);
             g_tagsProperty = 0;
+            __atomic_clear(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST);
             return;
         }
     }
