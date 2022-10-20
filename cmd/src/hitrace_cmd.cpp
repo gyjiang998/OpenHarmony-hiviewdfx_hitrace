@@ -857,6 +857,7 @@ static void InitAllSupportTags()
         HITRACE_TAG_DISTRIBUTEDDATA, USER, {}};
     g_tagMap["mdfs"] = { "mdfs", "Mobile Distributed File System", HITRACE_TAG_MDFS, USER, {}};
     g_tagMap["graphic"] = { "graphic", "Graphic Module", HITRACE_TAG_GRAPHIC_AGP, USER, {}};
+    g_tagMap["skia"] = { "skia", "ohos skia Module", HITRACE_TAG_SKIA_CONTROL, USER, {}};
     g_tagMap["ace"] = { "ace", "ACE development framework", HITRACE_TAG_ACE, USER, {}};
     g_tagMap["notification"] = { "notification", "Notification Module", HITRACE_TAG_NOTIFICATION, USER, {}};
     g_tagMap["misc"] = { "misc", "Misc Module", HITRACE_TAG_MISC, USER, {}};
