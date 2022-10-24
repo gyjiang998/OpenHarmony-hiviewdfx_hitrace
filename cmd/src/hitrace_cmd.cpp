@@ -666,54 +666,72 @@ static void DumpTrace(int outFd, const string& path)
 
 static bool MarkOthersClockSync()
 {
-    constexpr unsigned int bufferSize = 128; // buffer size
-    char buffer[bufferSize] = { 0 };
-    string resolvedPath = CanonicalizeSpecPath((g_traceRootPath + TRACE_MARKER_PATH).c_str());
-    int fd = open(resolvedPath.c_str(), O_WRONLY);
-    if (fd == -1) {
-        fprintf(stderr, "Error: opening %s, errno: %d\n", TRACE_MARKER_PATH, errno);
-        return false;
+    z_stream zs { nullptr };
+    int flush = Z_NO_FLUSH;
+    ssize_t bytesWritten;
+    ssize_t bytesRead;
+    if (memset_s(&zs, sizeof(zs), 0, sizeof(zs)) != 0) {
+        fprintf(stderr, "Error: zip stream buffer init failed\n");
+        return;
     }
+    int ret = deflateInit(&zs, Z_DEFAULT_COMPRESSION);
+    if (ret != Z_OK) {
+        fprintf(stderr, "Error: initializing zlib: %d\n", ret);
+        return;
+    }
+    std::unique_ptr<uint8_t[]>  in = std::make_unique<uint8_t[]>(CHUNK_SIZE);
+    std::unique_ptr<uint8_t[]>  out = std::make_unique<uint8_t[]>(CHUNK_SIZE);
+    if (!in || !out) {
+        fprintf(stderr, "Error: couldn't allocate buffers\n");
+        return;
+    }
+    zs.next_out = reinterpret_cast<Bytef*>(out.get());
+    zs.avail_out = CHUNK_SIZE;
 
-    struct timespec mts = {0, 0};
-    struct timespec rts = {0, 0};
-    if (clock_gettime(CLOCK_REALTIME, &rts) == -1) {
-        fprintf(stderr, "Error: get realtime, errno: %d\n", errno);
-        close(fd);
-        return false;
-    } else if (clock_gettime(CLOCK_MONOTONIC, &mts) == -1) {
-        fprintf(stderr, "Error: get parent_ts, errno: %d\n", errno);
-        close(fd);
-        return false;
+    do {
+        if (zs.avail_in == 0 && flush == Z_NO_FLUSH) {
+            bytesRead = TEMP_FAILURE_RETRY(read(traceFd, in.get(), CHUNK_SIZE));
+            if (bytesRead == 0) {
+                flush = Z_FINISH;
+            } else if (bytesRead == -1) {
+                fprintf(stderr, "Error: reading trace, errno: %d\n", errno);
+                break;
+            } else {
+                zs.next_in = reinterpret_cast<Bytef*>(in.get());
+                zs.avail_in = bytesRead;
+	    }
+        }
+        if (zs.avail_out == 0) {
+            bytesWritten = TEMP_FAILURE_RETRY(write(outFd, out.get(), CHUNK_SIZE));
+            if (bytesWritten < CHUNK_SIZE) {
+                fprintf(stderr, "Error: writing deflated trace, errno: %d\n", errno);
+                break;
+            }
+            zs.next_out = reinterpret_cast<Bytef*>(out.get());
+            zs.avail_out = CHUNK_SIZE;
+        }
+        ret = deflate(&zs, flush);
+        if (flush == Z_FINISH && ret == Z_STREAM_END) {
+            size_t have = CHUNK_SIZE - zs.avail_out;
+            bytesWritten = TEMP_FAILURE_RETRY(write(outFd, out.get(), have));
+            if (static_cast<size_t>(bytesWritten) < have) {
+                fprintf(stderr, "Error: writing deflated trace, errno: %d\n", errno);
+            }
+            break;
+        } else if (ret != Z_OK) {
+            if (ret == Z_ERRNO) {
+                fprintf(stderr, "Error: deflate failed with errno %d\n", errno);
+            } else {
+                fprintf(stderr, "Error: deflate failed return %d\n", ret);
+            }
+            break;
+        }
+    } while (ret == Z_OK);
+
+    ret = deflateEnd(&zs);
+    if (ret != Z_OK) {
+        fprintf(stderr, "error cleaning up zlib: %d\n", ret);
     }
-    constexpr unsigned int nanoSeconds = 1000000000; // seconds converted to nanoseconds
-    constexpr unsigned int nanoToMill = 1000000; // millisecond converted to nanoseconds
-    constexpr float nanoToSecond = 1000000000.0f; // consistent with the ftrace timestamp format
-    int len = snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1,
-        "trace_event_clock_sync: realtime_ts=%" PRId64 "\n",
-        static_cast<int64_t>((rts.tv_sec * nanoSeconds + rts.tv_nsec) / nanoToMill));
-    if (len < 0) {
-        fprintf(stderr, "Error: entering data into buffer, errno: %d\n", errno);
-        close(fd);
-        return false;
-    }
-    if (write(fd, buffer, len) < 0) {
-        fprintf(stderr, "Warning: writing clock sync marker, errno: %d\n", errno);
-        fprintf(stderr, "the buffer is not enough, please increase the buffer\n");
-    }
-    len = snprintf_s(buffer, sizeof(buffer), sizeof(buffer) - 1, "trace_event_clock_sync: parent_ts=%f\n",
-        static_cast<float>(((static_cast<float>(mts.tv_sec)) * nanoSeconds + mts.tv_nsec) / nanoToSecond));
-    if (len < 0) {
-        fprintf(stderr, "Error: entering data into buffer, errno: %d\n", errno);
-        close(fd);
-        return false;
-    }
-    if (write(fd, buffer, len) < 0) {
-        fprintf(stderr, "Warning: writing clock sync marker, errno: %d\n", errno);
-        fprintf(stderr, "the buffer is not enough, please increase the buffer\n");
-    }
-    close(fd);
-    return true;
 }
 
 static void InitDiskSupportTags()
