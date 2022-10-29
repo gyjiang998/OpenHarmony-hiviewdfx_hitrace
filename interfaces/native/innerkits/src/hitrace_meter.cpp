@@ -124,11 +124,10 @@ void RegisterParamWatcher()
     g_tagsProperty = GetSysParamTags();
 
     if (WatchParameter(KEY_TRACE_TAG.c_str(), ParameterChange, nullptr) != 0) {
-        HiLog::Error(LABEL, "WatchParameter %{public}s failed", KEY_TRACE_TAG.c_str());
+        HiLog::Error(LABEL, "WatchParameter hitrace failed");
         __atomic_clear(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST);
         return;
     }
-    g_isHitraceMeterInit = true;
 }
 }; // namespace
 
