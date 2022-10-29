@@ -137,10 +137,10 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
-    if (UNEXPECTANTLY(__atomic_clear(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false)) {
+    if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false)) {
         OpenTraceMarkerFile();
     }
-    if (UNEXPECTANTLY(__atomic_clear(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST) == false)) {
+    if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST) == false)) {
         RegisterParamWatcher();
     }
 
@@ -158,7 +158,7 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
 
 void UpdateTraceLabel()
 {
-    if (__atomic_clear(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false) {
+    if (__atomic_load_n(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false) {
         return;
     }
     g_tagsProperty = GetSysParamTags();
