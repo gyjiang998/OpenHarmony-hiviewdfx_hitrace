@@ -36,16 +36,17 @@ using namespace OHOS::HiviewDFX;
 
 namespace {
 int g_markerFd = -1;
-std::once_flag g_onceFlag;
 
 std::atomic<bool> g_isHitraceMeterDisabled(false);
-std::atomic<bool> g_isHitraceMeterInit(false);
+bool g_isHitraceMeterFileOpen = false;
+bool g_isHitraceMeterParamWatch = false;
 std::atomic<uint64_t> g_tagsProperty(HITRACE_TAG_NOT_READY);
 
 const std::string KEY_TRACE_TAG = "debug.hitrace.tags.enableflags";
 const std::string KEY_APP_NUMBER = "debug.hitrace.app_number";
 const std::string KEY_RO_DEBUGGABLE = "ro.debuggable";
 const std::string KEY_PREFIX = "debug.hitrace.app_";
+const std::string KEY_BOOT_COMPLETE = "sys.boot_completed";
 
 constexpr int NAME_MAX_SIZE = 1000;
 constexpr int VAR_NAME_MAX_SIZE = 256;
@@ -113,16 +114,25 @@ void OpenTraceMarkerFile()
         if (g_markerFd == -1) {
             HiLog::Error(LABEL, "open trace file %{public}s failed: %{public}d", traceFile.c_str(), errno);
             g_tagsProperty = 0;
+            __atomic_clear(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST);    
             return;
         }
+    }
+}
+
+void RegisterParamWatcher()
+{
+    uint64_t tag = OHOS::system::GetUintParameter<uint64_t>(KEY_BOOT_COMPLETE, 0);
+    if (tag == 0) {
+        return;
     }
     g_tagsProperty = GetSysParamTags();
 
     if (WatchParameter(KEY_TRACE_TAG.c_str(), ParameterChange, nullptr) != 0) {
-        HiLog::Error(LABEL, "WatchParameter %{public}s failed", KEY_TRACE_TAG.c_str());
+        HiLog::Error(LABEL, "WatchParameter hitrace failed");
+        __atomic_clear(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST);
         return;
     }
-    g_isHitraceMeterInit = true;
 }
 }; // namespace
 
@@ -131,9 +141,13 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
-    if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
-        std::call_once(g_onceFlag, OpenTraceMarkerFile);
+    if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false)) {
+        OpenTraceMarkerFile();
     }
+    if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST) == false)) {
+        RegisterParamWatcher();
+    }
+
     if (UNEXPECTANTLY(g_tagsProperty & tag)) {
         // record fomart: "type|pid|name value".
         std::string record = g_markTypes[type] + "|";
@@ -148,7 +162,7 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
 
 void UpdateTraceLabel()
 {
-    if (!g_isHitraceMeterInit) {
+    if (__atomic_load_n(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false) {
         return;
     }
     g_tagsProperty = GetSysParamTags();
