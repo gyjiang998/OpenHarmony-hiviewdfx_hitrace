@@ -46,6 +46,7 @@ const std::string KEY_TRACE_TAG = "debug.hitrace.tags.enableflags";
 const std::string KEY_APP_NUMBER = "debug.hitrace.app_number";
 const std::string KEY_RO_DEBUGGABLE = "ro.debuggable";
 const std::string KEY_PREFIX = "debug.hitrace.app_";
+const std::string KEY_BOOT_COMPLETE = "sys.boot_completed";
 
 constexpr int NAME_MAX_SIZE = 1000;
 constexpr int VAR_NAME_MAX_SIZE = 256;
@@ -121,6 +122,10 @@ void OpenTraceMarkerFile()
 
 void RegisterParamWatcher()
 {
+    uint64_t tag = OHOS::system::GetUintParameter<uint64_t>(KEY_BOOT_COMPLETE, 0);
+    if (tags == 0) {
+        return;
+    }
     g_tagsProperty = GetSysParamTags();
 
     if (WatchParameter(KEY_TRACE_TAG.c_str(), ParameterChange, nullptr) != 0) {
