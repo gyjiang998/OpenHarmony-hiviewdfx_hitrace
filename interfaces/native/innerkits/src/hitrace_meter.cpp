@@ -123,7 +123,7 @@ void OpenTraceMarkerFile()
 void RegisterParamWatcher()
 {
     uint64_t tag = OHOS::system::GetUintParameter<uint64_t>(KEY_BOOT_COMPLETE, 0);
-    if (tags == 0) {
+    if (tag == 0) {
         return;
     }
     g_tagsProperty = GetSysParamTags();
