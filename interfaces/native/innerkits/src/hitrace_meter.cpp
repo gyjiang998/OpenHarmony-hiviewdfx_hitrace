@@ -158,12 +158,12 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
-    if (UNEXPECTANTLY(__atomic_test_and set(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false)) {
+    if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false)) {
         if (OpenTraceMarkerFile()) {
             return;
         }
     }
-    if (UNEXPECTANTLY(__atomic_test_and set(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST) == false)) {
+    if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterParamWatch, __ATOMIC_SEQ_CST) == false)) {
         RegisterParamWatcher();
     }
     if (UNEXPECTANTLY((g_tagsProperty & tag) && (g_markerFd != -1))) {
@@ -176,14 +176,14 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
             static std::once_flag logOnce;
             std::call_once(logOnce, []() { 
                 HiLog::Error(LABEL, "write trace_marker failed, %{public}d", errno);
-	    };
+	    });
         }
     }
 }
 
 void UpdateTraceLabel()
 {
-    if (!g_isHitraceMeterInit) {
+    if (__atomic_load_n(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false) {
         return;
     }
     g_tagsProperty = GetSysParamTags();
