@@ -19,6 +19,7 @@
 #include <fcntl.h>
 #include <fstream>
 #include <mutex>
+#include <time.h>
 #include <unistd.h>
 #include <vector>
 #include "securec.h"
@@ -106,10 +107,10 @@ void OpenTraceMarkerFile()
 {
     const std::string debugFile = "/sys/kernel/debug/tracing/trace_marker";
     const std::string traceFile = "/sys/kernel/tracing/trace_marker";
-    g_markerFd = open(debugFile.c_str(), O_WRONLY | O_CLOEXEC);
+    g_markerFd = open(debugFile.c_str(), O_WRONLY | O_CLOEXEC | O_APPEND);
     if (g_markerFd == -1) {
         HiLog::Error(LABEL, "open trace file %{public}s failed: %{public}d", debugFile.c_str(), errno);
-        g_markerFd = open(traceFile.c_str(), O_WRONLY | O_CLOEXEC);
+        g_markerFd = open(traceFile.c_str(), O_WRONLY | O_CLOEXEC | O_APPEND);
         if (g_markerFd == -1) {
             HiLog::Error(LABEL, "open trace file %{public}s failed: %{public}d", traceFile.c_str(), errno);
             g_tagsProperty = 0;
@@ -132,6 +133,10 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
         return;
     }
     if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
+        struct timespec ts = { 0, 0 };
+	if (clock_gettime(CLOCK_MONOTONIC, &ts) == -1 || ts.tv_sec < 20) { // 20 : register after boot 20s
+            return;
+	}
         std::call_once(g_onceFlag, OpenTraceMarkerFile);
     }
     if (UNEXPECTANTLY(g_tagsProperty & tag)) {
