@@ -19,6 +19,7 @@
 #include <fcntl.h>
 #include <fstream>
 #include <mutex>
+#include <time.h>
 #include <unistd.h>
 #include <vector>
 #include "securec.h"
