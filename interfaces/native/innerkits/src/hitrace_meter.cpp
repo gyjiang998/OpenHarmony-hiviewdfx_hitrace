@@ -159,7 +159,7 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
         return;
     }
     if (UNEXPECTANTLY(__atomic_test_and_set(&g_isHitraceMeterFileOpen, __ATOMIC_SEQ_CST) == false)) {
-        if (OpenTraceMarkerFile()) {
+        if (!OpenTraceMarkerFile()) {
             return;
         }
     }
