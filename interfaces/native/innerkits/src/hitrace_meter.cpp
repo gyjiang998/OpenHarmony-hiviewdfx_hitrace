@@ -127,7 +127,7 @@ void OpenTraceMarkerFile()
 }
 }; // namespace
 
-void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const std::string& value)
+void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& content)
 {
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
@@ -140,11 +140,10 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
         std::call_once(g_onceFlag, OpenTraceMarkerFile);
     }
     if (UNEXPECTANTLY(g_tagsProperty & tag)) {
-        // record fomart: "type|pid|name value".
+        // record fomart: "type|pid|content".
         std::string record = g_markTypes[type] + "|";
         record += std::to_string(getpid()) + "|";
-        record += (name.size() < NAME_MAX_SIZE) ? name : name.substr(0, NAME_MAX_SIZE);
-        record += " " + value;
+        record += (content.size() < NAME_MAX_SIZE) ? content : content.substr(0, NAME_MAX_SIZE);
         if (write(g_markerFd, record.c_str(), record.size()) < 0) {
             HiLog::Error(LABEL, "write trace_marker failed, %{public}d", errno);
         }
@@ -166,8 +165,9 @@ void SetTraceDisabled(bool disable)
 
 void StartTrace(uint64_t label, const string& value, float limit UNUSED_PARAM)
 {
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    // record fomart: "type|pid|H:value".
+    string content = "H:" + value;
+    AddHitraceMeterMarker(MARKER_BEGIN, label, content);
 }
 
 void StartTraceDebug(bool isDebug, uint64_t label, const string& value, float limit UNUSED_PARAM)
@@ -175,8 +175,9 @@ void StartTraceDebug(bool isDebug, uint64_t label, const string& value, float li
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    // record fomart: "type|pid|H:value".
+    string content = "H:" + value;
+    AddHitraceMeterMarker(MARKER_BEGIN, label, content);
 }
 
 void StartTraceArgs(uint64_t label, const char *fmt, ...)
@@ -213,7 +214,8 @@ void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...)
 
 void FinishTrace(uint64_t label)
 {
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
+    // record fomart: "type|pid|".
+    AddHitraceMeterMarker(MARKER_END, label, "");
 }
 
 void FinishTraceDebug(bool isDebug, uint64_t label)
@@ -221,13 +223,15 @@ void FinishTraceDebug(bool isDebug, uint64_t label)
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
+    // record fomart: "type|pid|".
+    AddHitraceMeterMarker(MARKER_END, label, "");
 }
 
 void StartAsyncTrace(uint64_t label, const string& value, int32_t taskId, float limit UNUSED_PARAM)
 {
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, std::to_string(taskId));
+    // record fomart: "type|pid|H:value|taskId".
+    string content = "H:" + value + "|" + std::to_string(taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, content);
 }
 
 void StartAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, int32_t taskId, float limit UNUSED_PARAM)
@@ -235,8 +239,9 @@ void StartAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, int
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, std::to_string(taskId));
+    // record fomart: "type|pid|H:value|taskId".
+    string content = "H:" + value + "|" + std::to_string(taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, content);
 }
 
 void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
@@ -274,8 +279,9 @@ void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, cons
 
 void FinishAsyncTrace(uint64_t label, const string& value, int32_t taskId)
 {
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, std::to_string(taskId));
+    // record fomart: "type|pid|H:value|taskId".
+    string content = "H:" + value + "|" + std::to_string(taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, content);
 }
 
 void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, int32_t taskId)
@@ -283,8 +289,9 @@ void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, in
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, std::to_string(taskId));
+    // record fomart: "type|pid|H:value|taskId".
+    string content = "H:" + value + "|" + std::to_string(taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, content);
 }
 
 void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
@@ -322,9 +329,10 @@ void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, con
 
 void MiddleTrace(uint64_t label, const string& beforeValue UNUSED_PARAM, const std::string& afterValue)
 {
-    string traceName = "H:" + afterValue;
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    // record fomart: "type|pid|H:value".
+    string content = "H:" + afterValue;
+    AddHitraceMeterMarker(MARKER_END, label, "");
+    AddHitraceMeterMarker(MARKER_BEGIN, label, content);
 }
 
 void MiddleTraceDebug(bool isDebug, uint64_t label, const string& beforeValue UNUSED_PARAM, 
@@ -333,15 +341,17 @@ void MiddleTraceDebug(bool isDebug, uint64_t label, const string& beforeValue UN
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + afterValue;
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    // record fomart: "type|pid|H:value".
+    string content = "H:" + afterValue;
+    AddHitraceMeterMarker(MARKER_END, label, "");
+    AddHitraceMeterMarker(MARKER_BEGIN, label, content);
 }
 
 void CountTrace(uint64_t label, const string& name, int64_t count)
 {
-    string traceName = "H:" + name;
-    AddHitraceMeterMarker(MARKER_INT, label, traceName, std::to_string(count));
+    // record fomart: "type|pid|H:name|count".
+    string content = "H:" + name + "|" + std::to_string(count);
+    AddHitraceMeterMarker(MARKER_INT, label, content);
 }
 
 void CountTraceDebug(bool isDebug, uint64_t label, const string& name, int64_t count)
@@ -349,8 +359,9 @@ void CountTraceDebug(bool isDebug, uint64_t label, const string& name, int64_t c
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + name;
-    AddHitraceMeterMarker(MARKER_INT, label, traceName, std::to_string(count));
+    // record fomart: "type|pid|H:name|count".
+    string content = "H:" + name + "|" + std::to_string(count);
+    AddHitraceMeterMarker(MARKER_INT, label, content);
 }
 
 HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ...) : mTag(label)
