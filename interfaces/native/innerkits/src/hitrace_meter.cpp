@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) HUawei Technologies Co., Ltd. 2023-2023. All rights reserved. 
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -50,6 +50,10 @@ const std::string KEY_PREFIX = "debug.hitrace.app_";
 
 constexpr int NAME_MAX_SIZE = 1000;
 constexpr int VAR_NAME_MAX_SIZE = 256;
+constexpr int NAME_NORMAL_LEN = 200;
+
+static int g_pid = -1;
+static const std::string EMPTY_TRACE_NAME;
 
 static std::vector<std::string> g_markTypes = {"B", "E", "S", "F", "C"};
 enum MarkerType { MARKER_BEGIN, MARKER_END, MARKER_ASYNC_BEGIN, MARKER_ASYNC_END, MARKER_INT, MARKER_MAX };
@@ -60,7 +64,12 @@ constexpr OHOS::HiviewDFX::HiLogLabel LABEL = {LOG_CORE, HITRACE_TAG, "HitraceMe
 static void ParameterChange(const char* key, const char* value, void* context)
 {
     HiLog::Info(LABEL, "ParameterChange enableflags %{public}s", value);
-    UpdateTraceLabel();
+    if (value != nullptr){
+	uint64_t tags = strtoull(value, nullptr, 10);
+    	g_tagsProperty = tags;
+    } else {
+	HiLog::Error(LABEL, "ParameterChange with value nullptr");
+    }
 }
 
 bool IsAppValid()
@@ -127,26 +136,79 @@ void OpenTraceMarkerFile()
 }
 }; // namespace
 
-void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const std::string& value)
+void WriteToTraceMarker(const int& bytes, const char* buf)
+{
+    if (UNEXPECTANTLY(bytes <= 0)) {
+	return;
+    }
+    if (write(g_markerFd, buf, bytes) < 0) {
+    	HiLog::Error(LABEL, "write trace_marker failed, %{public}d", errno);
+    }
+}
+
+void AddTraceMarkerLarge(const std::string& name, MarkerType& type, const int64_t& value)
+{
+    std::string record;
+    if (type == MARKER_BEGIN) {
+    	record += "B|";
+    } else if (type == MARKER_ASYNC_BEGIN) {
+    	record += "S|";
+    } else if (type == MARKER_ASYNC_END) {
+        record += "F|";
+    } else if (type == MARKER_INT) {
+        record += "C|";
+    }
+    record += g_pid;
+    record += "|H:";
+    std::string nameNew = name;
+    if (name.size() > NAME_MAX_SIZE) {
+	    nameNew = name.substr(0, NAME_MAX_SIZE);
+    }
+    record += nameNew;
+    if (value != 0) {
+        record += " ";
+        record += std::to_string(value);
+    }
+    WriteToTraceMarker(record.size(), record.c_str());
+}
+
+void AddHitraceMeterMarker(MarkerType type, uint64_t& tag, const std::string& name, const int64_t& value)
 {
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
-        struct timespec ts = { 0, 0 };
-        if (clock_gettime(CLOCK_MONOTONIC, &ts) == -1 || ts.tv_sec < 20) { // 20 : register after boot 20s
-            return;
-        }
         std::call_once(g_onceFlag, OpenTraceMarkerFile);
+	    g_pid = getpid();
     }
-    if (UNEXPECTANTLY(g_tagsProperty & tag)) {
+    if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
         // record fomart: "type|pid|name value".
-        std::string record = g_markTypes[type] + "|";
-        record += std::to_string(getpid()) + "|";
-        record += (name.size() < NAME_MAX_SIZE) ? name : name.substr(0, NAME_MAX_SIZE);
-        record += " " + value;
-        if (write(g_markerFd, record.c_str(), record.size()) < 0) {
-            HiLog::Error(LABEL, "write trace_marker failed, %{public}d", errno);
+        if (g_pid == -1) {
+            g_pid = getpid();
+        }
+        char buf[NAME_NORMAL_LEN];
+        int len = name.length();
+        if (UNEXPECTANTLY(len <= NAME_NORMAL_LEN)) {
+            int bytes = 0;
+            if (type == MARKER_BEGIN) {
+                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                    "B|%d|H:%s", g_pid, name.c_str());
+            } else if (type == MARKER_END) {
+                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                    "E|%d|", g_pid);
+            } else if (type == MARKER_ASYNC_BEGIN) {
+                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                    "S|%d|H:%s %lld", g_pid, name.c_str(), value);
+            } else if (type == MARKER_ASYNC_END) {
+                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                    "F|%d|H:%s %lld", g_pid, name.c_str(), value);
+            } else if (type == MARKER_INT) {
+                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                    "C|%d|H:%s %lld", g_pid, name.c_str(), value);
+            }
+            WriteToTraceMarker(bytes, buf);
+        } else {
+            AddTraceMarkerLarge(name, type, value);
         }
     }
 }
@@ -164,19 +226,17 @@ void SetTraceDisabled(bool disable)
     g_isHitraceMeterDisabled = disable;
 }
 
-void StartTrace(uint64_t label, const string& value, float limit UNUSED_PARAM)
+void StartTrace(uint64_t label, const string& traceName, float limit UNUSED_PARAM)
 {
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, 0);
 }
 
-void StartTraceDebug(bool isDebug, uint64_t label, const string& value, float limit UNUSED_PARAM)
+void StartTraceDebug(bool isDebug, uint64_t label, const string& traceName, float limit UNUSED_PARAM)
 {
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, 0);
 }
 
 void StartTraceArgs(uint64_t label, const char *fmt, ...)
@@ -190,7 +250,7 @@ void StartTraceArgs(uint64_t label, const char *fmt, ...)
         HiLog::Error(LABEL, "vsnprintf_s failed: %{public}d", errno);
         return;
     }
-    StartTrace(label, name, -1);
+    AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
 }
 
 void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...)
@@ -208,12 +268,12 @@ void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...)
         HiLog::Error(LABEL, "vsnprintf_s failed: %{public}d", errno);
         return;
     }
-    StartTrace(label, name, -1);
+    AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
 }
 
 void FinishTrace(uint64_t label)
 {
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
+    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
 }
 
 void FinishTraceDebug(bool isDebug, uint64_t label)
@@ -221,22 +281,20 @@ void FinishTraceDebug(bool isDebug, uint64_t label)
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
+    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
 }
 
-void StartAsyncTrace(uint64_t label, const string& value, int32_t taskId, float limit UNUSED_PARAM)
+void StartAsyncTrace(uint64_t label, const string& traceName, int32_t taskId, float limit UNUSED_PARAM)
 {
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, std::to_string(taskId));
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, taskId);
 }
 
-void StartAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, int32_t taskId, float limit UNUSED_PARAM)
+void StartAsyncTraceDebug(bool isDebug, uint64_t label, const string& traceName, int32_t taskId, float limit UNUSED_PARAM)
 {
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, std::to_string(taskId));
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, taskId);
 }
 
 void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
@@ -251,7 +309,7 @@ void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
         HiLog::Error(LABEL, "vsnprintf_s failed: %{public}d", errno);
         return;
     }
-    StartAsyncTrace(label, name, taskId, -1);
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, name, taskId);
 }
 
 void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...)
@@ -269,22 +327,20 @@ void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, cons
         HiLog::Error(LABEL, "vsnprintf_s failed: %{public}d", errno);
         return;
     }
-    StartAsyncTrace(label, name, taskId, -1);
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, name, taskId);
 }
 
-void FinishAsyncTrace(uint64_t label, const string& value, int32_t taskId)
+void FinishAsyncTrace(uint64_t label, const string& traceName, int32_t taskId)
 {
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, std::to_string(taskId));
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, taskId);
 }
 
-void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, int32_t taskId)
+void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const string& traceName, int32_t taskId)
 {
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + value;
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, std::to_string(taskId));
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, taskId);
 }
 
 void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
@@ -299,7 +355,7 @@ void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
         HiLog::Error(LABEL, "vsnprintf_s failed: %{public}d", errno);
         return;
     }
-    FinishAsyncTrace(label, name, taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, name, taskId);
 }
 
 void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...)
@@ -317,14 +373,13 @@ void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, con
         HiLog::Error(LABEL, "vsnprintf_s failed: %{public}d", errno);
         return;
     }
-    FinishAsyncTrace(label, name, taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, name, taskId);
 }
 
 void MiddleTrace(uint64_t label, const string& beforeValue UNUSED_PARAM, const std::string& afterValue)
 {
-    string traceName = "H:" + afterValue;
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
+    AddHitraceMeterMarker(MARKER_BEGIN, label, afterValue, 0);
 }
 
 void MiddleTraceDebug(bool isDebug, uint64_t label, const string& beforeValue UNUSED_PARAM, 
@@ -333,24 +388,21 @@ void MiddleTraceDebug(bool isDebug, uint64_t label, const string& beforeValue UN
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + afterValue;
-    AddHitraceMeterMarker(MARKER_END, label, "", "");
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, "");
+    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
+    AddHitraceMeterMarker(MARKER_BEGIN, label, afterValue, 0);
 }
 
-void CountTrace(uint64_t label, const string& name, int64_t count)
+void CountTrace(uint64_t label, const string& traceName, int64_t count)
 {
-    string traceName = "H:" + name;
-    AddHitraceMeterMarker(MARKER_INT, label, traceName, std::to_string(count));
+    AddHitraceMeterMarker(MARKER_INT, label, traceName, count);
 }
 
-void CountTraceDebug(bool isDebug, uint64_t label, const string& name, int64_t count)
+void CountTraceDebug(bool isDebug, uint64_t label, const string& traceName, int64_t count)
 {
     if (!isDebug) {
         return;
     }
-    string traceName = "H:" + name;
-    AddHitraceMeterMarker(MARKER_INT, label, traceName, std::to_string(count));
+    AddHitraceMeterMarker(MARKER_INT, label, traceName, count);
 }
 
 HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ...) : mTag(label)
@@ -365,5 +417,6 @@ HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ..
         HiLog::Error(LABEL, "vsnprintf_s failed: %{public}d", errno);
         return;
     }
-    StartTrace(label, name, -1);
+    AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
 }
+
