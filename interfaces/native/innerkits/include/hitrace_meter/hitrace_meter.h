@@ -102,8 +102,8 @@ void SetTraceDisabled(bool disable);
 /**
  * Track the beginning of a context.
  */
-void StartTrace(uint64_t label, const std::string& traceName, float limit = -1);
-void StartTraceDebug(bool isDebug, uint64_t label, const std::string& traceName, float limit = -1);
+void StartTrace(uint64_t label, const std::string& value, float limit = -1);
+void StartTraceDebug(bool isDebug, uint64_t label, const std::string& value, float limit = -1);
 void StartTraceArgs(uint64_t label, const char *fmt, ...);
 void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...);
 
@@ -116,16 +116,16 @@ void FinishTraceDebug(bool isDebug, uint64_t label);
 /**
  * Track the beginning of an asynchronous event.
  */
-void StartAsyncTrace(uint64_t label, const std::string& traceName, int32_t taskId, float limit = -1);
-void StartAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& traceName, int32_t taskId, float limit = -1);
+void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
+void StartAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
 void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
 
 /**
  * Track the end of an asynchronous event.
  */
-void FinishAsyncTrace(uint64_t label, const std::string& traceName, int32_t taskId);
-void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& traceName, int32_t taskId);
+void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId);
+void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId);
 void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
 
@@ -138,8 +138,8 @@ void MiddleTraceDebug(bool isDebug, uint64_t label, const std::string& beforeVal
 /**
  * Track the 64-bit integer counter value.
  */
-void CountTrace(uint64_t label, const std::string& traceName, int64_t count);
-void CountTraceDebug(bool isDebug, uint64_t label, const std::string& traceName, int64_t count);
+void CountTrace(uint64_t label, const std::string& name, int64_t count);
+void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count);
 
 class HitraceScoped {
 public:

@@ -226,17 +226,17 @@ void SetTraceDisabled(bool disable)
     g_isHitraceMeterDisabled = disable;
 }
 
-void StartTrace(uint64_t label, const string& traceName, float limit UNUSED_PARAM)
+void StartTrace(uint64_t label, const string& value, float limit UNUSED_PARAM)
 {
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, 0);
+    AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0);
 }
 
-void StartTraceDebug(bool isDebug, uint64_t label, const string& traceName, float limit UNUSED_PARAM)
+void StartTraceDebug(bool isDebug, uint64_t label, const string& value, float limit UNUSED_PARAM)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_BEGIN, label, traceName, 0);
+    AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0);
 }
 
 void StartTraceArgs(uint64_t label, const char *fmt, ...)
@@ -284,17 +284,17 @@ void FinishTraceDebug(bool isDebug, uint64_t label)
     AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
 }
 
-void StartAsyncTrace(uint64_t label, const string& traceName, int32_t taskId, float limit UNUSED_PARAM)
+void StartAsyncTrace(uint64_t label, const string& value, int32_t taskId, float limit UNUSED_PARAM)
 {
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, value, taskId);
 }
 
-void StartAsyncTraceDebug(bool isDebug, uint64_t label, const string& traceName, int32_t taskId, float limit UNUSED_PARAM)
+void StartAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, int32_t taskId, float limit UNUSED_PARAM)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, traceName, taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, value, taskId);
 }
 
 void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
@@ -392,17 +392,17 @@ void MiddleTraceDebug(bool isDebug, uint64_t label, const string& beforeValue UN
     AddHitraceMeterMarker(MARKER_BEGIN, label, afterValue, 0);
 }
 
-void CountTrace(uint64_t label, const string& traceName, int64_t count)
+void CountTrace(uint64_t label, const string& name, int64_t count)
 {
-    AddHitraceMeterMarker(MARKER_INT, label, traceName, count);
+    AddHitraceMeterMarker(MARKER_INT, label, name, count);
 }
 
-void CountTraceDebug(bool isDebug, uint64_t label, const string& traceName, int64_t count)
+void CountTraceDebug(bool isDebug, uint64_t label, const string& name, int64_t count)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_INT, label, traceName, count);
+    AddHitraceMeterMarker(MARKER_INT, label, name, count);
 }
 
 HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ...) : mTag(label)
