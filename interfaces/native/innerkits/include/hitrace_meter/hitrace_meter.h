@@ -171,4 +171,3 @@ private:
 }
 #endif
 #endif // INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
-
