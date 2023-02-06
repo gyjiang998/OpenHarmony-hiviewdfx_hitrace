@@ -12,7 +12,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include <fstream>
 #include <regex>
 #include <string>
@@ -65,6 +64,7 @@ constexpr uint64_t HITRACE_TAG = 0xD002D33;
 const constexpr OHOS::HiviewDFX::HiLogLabel LABEL = {LOG_CORE, HITRACE_TAG, "Hitrace_TEST"};
 const uint64_t TAG = HITRACE_TAG_OHOS;
 static string g_traceRootPath;
+std::atomic<bool> g_isHitraceMeterInit(false);
 
 bool SetProperty(const string& property, const string& value);
 string GetProperty(const string& property, const string& value);
@@ -443,12 +443,12 @@ HWTEST_F(HitraceNDKTest, StartTrace_002, TestSize.Level0)
 {
     ASSERT_TRUE(CleanTrace());
     ASSERT_TRUE(SetFtrace(TRACING_ON, true)) << "Setting tracing_on failed.";
-    StartTrace(TAG, "StartTraceTest002");
+    StartTrace(TAG, "StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002");
     FinishTrace(TAG);
     ASSERT_TRUE(SetFtrace(TRACING_ON, false)) << "Setting tracing_on failed.";
     vector<string> list = ReadTrace();
-    MyTrace startTrace = GetTraceResult(TRACE_START + "(StartTraceTest002) ", list);
-    ASSERT_TRUE(startTrace.IsLoaded()) << "Can't find \"B|pid|StartTraceTest002\" from trace.";
+    MyTrace startTrace = GetTraceResult(TRACE_START + "(StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002) ", list);
+    ASSERT_TRUE(startTrace.IsLoaded()) << "Can't find \"B|pid|StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002StartTraceTest002\" from trace.";
     MyTrace finishTrace = GetTraceResult(GetFinishTraceRegex(startTrace), list);
     ASSERT_TRUE(finishTrace.IsLoaded()) << "Can't find \"E|\" from trace.";
 }
@@ -872,3 +872,4 @@ HWTEST_F(HitraceNDKTest, StartTrace_025, TestSize.Level1)
 } // namespace HitraceTest
 } // namespace HiviewDFX
 } // namespace OHOS
+

@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <iostream>
 #include <atomic>
 #include <cinttypes>
 #include <climits>
@@ -64,12 +65,7 @@ constexpr OHOS::HiviewDFX::HiLogLabel LABEL = {LOG_CORE, HITRACE_TAG, "HitraceMe
 static void ParameterChange(const char* key, const char* value, void* context)
 {
     HiLog::Info(LABEL, "ParameterChange enableflags %{public}s", value);
-    if (value != nullptr){
-	uint64_t tags = strtoull(value, nullptr, 10);
-    	g_tagsProperty = tags;
-    } else {
-	HiLog::Error(LABEL, "ParameterChange with value nullptr");
-    }
+    UpdateTraceLabel();
 }
 
 bool IsAppValid()
@@ -127,6 +123,7 @@ void OpenTraceMarkerFile()
         }
     }
     g_tagsProperty = GetSysParamTags();
+    g_pid = std::to_string(getpid());
 
     if (WatchParameter(KEY_TRACE_TAG.c_str(), ParameterChange, nullptr) != 0) {
         HiLog::Error(LABEL, "WatchParameter %{public}s failed", KEY_TRACE_TAG.c_str());
@@ -139,7 +136,7 @@ void OpenTraceMarkerFile()
 void WriteToTraceMarker(const char* buf, const int count)
 {
     if (UNEXPECTANTLY(count <= 0)) {
-	return;
+	    return;
     }
     if (write(g_markerFd, buf, count) < 0) {
     	HiLog::Error(LABEL, "write trace_marker failed, %{public}d", errno);
@@ -149,32 +146,20 @@ void WriteToTraceMarker(const char* buf, const int count)
 void AddTraceMarkerLarge(const std::string& name, MarkerType& type, const int64_t& value)
 {
     std::string record;
-    if (type == MARKER_BEGIN) {
-    	record += "B|";
-    } else if (type == MARKER_ASYNC_BEGIN) {
-    	record += "S|";
-    } else if (type == MARKER_ASYNC_END) {
-        record += "F|";
-    } else if (type == MARKER_INT) {
-        record += "C|";
-    }
+    record += g_markTypes[type];
+    record += "|";
     record += g_pid;
     record += "|H:";
     std::string nameNew = name;
     if (name.size() > NAME_MAX_SIZE) {
-	nameNew = name.substr(0, NAME_MAX_SIZE);
+	    nameNew = name.substr(0, NAME_MAX_SIZE);
     }
     record += nameNew;
+    record += " ";
     if (value != 0) {
-        record += " ";
         record += std::to_string(value);
     }
     WriteToTraceMarker(record.c_str(), record.size());
-}
-
-std::string Getpid()
-{
-    return std::to_string(getpid());
 }
 
 void AddHitraceMeterMarker(MarkerType type, uint64_t& tag, const std::string& name, const int64_t& value)
@@ -182,44 +167,41 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t& tag, const std::string& na
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
+    cout << "g_isHitraceMeterInit: " << g_isHitraceMeterInit << endl;
     if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
         struct timespec ts = { 0, 0 };
         if (clock_gettime(CLOCK_MONOTONIC, &ts) == -1 || ts.tv_sec < 20) { // 20 : register after boot 20s
             return;
         }
         std::call_once(g_onceFlag, OpenTraceMarkerFile);
-	    g_pid = Getpid();
     }
     if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
         // record fomart: "type|pid|name value".
-        if (g_pid.empty()) {
-            g_pid = Getpid();
-        }
         char buf[NAME_NORMAL_LEN];
         int len = name.length();
         if (UNEXPECTANTLY(len <= NAME_NORMAL_LEN)) {
             int bytes = 0;
             if (type == MARKER_BEGIN) {
                 bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "B|%s|H:%s", g_pid.c_str(), name.c_str());
+                    "B|%s|H:%s ", g_pid.c_str(), name.c_str());
             } else if (type == MARKER_END) {
                 bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
                     "E|%s|", g_pid.c_str());
-            } else if (type == MARKER_ASYNC_BEGIN) {
+            } else {
+                std::string marktypestr = g_markTypes[type];
                 bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "S|%s|H:%s %lld", g_pid.c_str(), name.c_str(), value);
-            } else if (type == MARKER_ASYNC_END) {
-                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "F|%s|H:%s %lld", g_pid.c_str(), name.c_str(), value);
-            } else if (type == MARKER_INT) {
-                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "C|%s|H:%s %lld", g_pid.c_str(), name.c_str(), value);
+                    "%s|%s|H:%s %lld", marktypestr.c_str(), g_pid.c_str(), name.c_str(), value);
             }
             WriteToTraceMarker(buf, bytes);
         } else {
             AddTraceMarkerLarge(name, type, value);
         }
     }
+}
+
+void SetNonInit()
+{
+    g_isHitraceMeterInit = false;
 }
 
 void UpdateTraceLabel()
@@ -339,17 +321,17 @@ void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, cons
     AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, name, taskId);
 }
 
-void FinishAsyncTrace(uint64_t label, const string& traceName, int32_t taskId)
+void FinishAsyncTrace(uint64_t label, const string& value, int32_t taskId)
 {
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, value, taskId);
 }
 
-void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const string& traceName, int32_t taskId)
+void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const string& value, int32_t taskId)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, traceName, taskId);
+    AddHitraceMeterMarker(MARKER_ASYNC_END, label, value, taskId);
 }
 
 void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
