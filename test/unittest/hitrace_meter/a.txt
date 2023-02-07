@@ -1,183 +1,86 @@
-2023.2.3测试
-
-优化前
-
-```
-# hitrace_example_lz
-
-normal names
-1000000  loop interval api is 445790670,        avg is 445.790670
-1000000  loop interval api is 417418500,        avg is 417.418500
-500000   loop interval api is 208714646,        avg is 417.429292
-500000   loop interval api is 208775605,        avg is 417.551210
-100000   loop interval api is 41793505,         avg is 417.935050
-100000   loop interval api is 41754129,         avg is 417.541290
-50000    loop interval api is 20882752,         avg is 417.655040
-50000    loop interval api is 20881294,         avg is 417.625880
-10000    loop interval api is 4176667,  avg is 417.666700
-10000    loop interval api is 4179876,  avg is 417.987600
-large names
-1000000  loop interval api is 783742537,        avg is 783.742537
-1000000  loop interval api is 782901079,        avg is 782.901079
-finish
-1000000  loop interval api is 50266421,         avg is 50.266421
-1000000  loop interval api is 50285672,         avg is 50.285672
-count
-1000000  loop interval api is 496173467,        avg is 496.173467
-1000000  loop interval api is 496017716,        avg is 496.017716
-```
-
-
-
-```
-# hitrace --trace_begin -b 20480 ohos
-
-capturing trace...
-
-# hitrace_example_lz
-
-normal names
-1000000  loop interval api is 3490840142,       avg is 3490.840142
-1000000  loop interval api is 3436698762,       avg is 3436.698762
-500000   loop interval api is 1718764131,       avg is 3437.528262
-500000   loop interval api is 1718555298,       avg is 3437.110596
-100000   loop interval api is 343737659,        avg is 3437.376590
-100000   loop interval api is 343756617,        avg is 3437.566170
-50000    loop interval api is 171957934,        avg is 3439.158680
-50000    loop interval api is 171976600,        avg is 3439.532000
-10000    loop interval api is 34397711,         avg is 3439.771100
-10000    loop interval api is 34403837,         avg is 3440.383700
-large names
-1000000  loop interval api is 4929730079,       avg is 4929.730079
-1000000  loop interval api is 4929355870,       avg is 4929.355870
-finish
-1000000  loop interval api is 2021949037,       avg is 2021.949037
-1000000  loop interval api is 2019110245,       avg is 2019.110245
-count
-1000000  loop interval api is 3496738643,       avg is 3496.738643
-1000000  loop interval api is 3506688269,       avg is 3506.688269
-```
-
-
-
-```
 # hitrace --trace_begin ohos
-
 capturing trace...
+# hitrace_example_lz
+normal names------------------------------------------------
+start
+1000000  loop interval api is 3449807430,       avg is 3449.807430
+startAsync
+1000000  loop interval api is 4396576191,       avg is 4396.576191
+finish
+1000000  loop interval api is 1910118191,       avg is 1910.118191
+finishAsync
+1000000  loop interval api is 4399832651,       avg is 4399.832651
+count
+1000000  loop interval api is 3647597408,       avg is 3647.597408
+large names------------------------------------------------
+start
+1000000  loop interval api is 4784138231,       avg is 4784.138231
+finish
+1000000  loop interval api is 1932812486,       avg is 1932.812486
+count
+1000000  loop interval api is 5461258507,       avg is 5461.258507
+
 
 # hitrace_example_lz
-
-normal names
-1000000  loop interval api is 3331070543,       avg is 3331.070543
-1000000  loop interval api is 3277050621,       avg is 3277.050621
-500000   loop interval api is 1639046956,       avg is 3278.093912
-500000   loop interval api is 1638963248,       avg is 3277.926496
-100000   loop interval api is 327760449,        avg is 3277.604490
-100000   loop interval api is 327846492,        avg is 3278.464920
-50000    loop interval api is 163909391,        avg is 3278.187820
-50000    loop interval api is 163927767,        avg is 3278.555340
-10000    loop interval api is 32811628,         avg is 3281.162800
-10000    loop interval api is 32810753,         avg is 3281.075300
-large names
-1000000  loop interval api is 4714263348,       avg is 4714.263348
-1000000  loop interval api is 4713059348,       avg is 4713.059348
+normal names------------------------------------------------
+start
+1000000  loop interval api is 462118755,        avg is 462.118755
+startAsync
+1000000  loop interval api is 810487790,        avg is 810.487790
 finish
-1000000  loop interval api is 1884977398,       avg is 1884.977398
-1000000  loop interval api is 1886711940,       avg is 1886.711940
+1000000  loop interval api is 51888380,         avg is 51.888380
+finishAsync
+1000000  loop interval api is 801975789,        avg is 801.975789
 count
-1000000  loop interval api is 3426700136,       avg is 3426.700136
-1000000  loop interval api is 3428856136,       avg is 3428.856136
-```
-
-
-
-优化后
-
-```
-# hitrace_example_lz
-
-normal names
-1000000  loop interval api is 74030257,         avg is 74.030257
-1000000  loop interval api is 46419630,         avg is 46.419630
-500000   loop interval api is 22879794,         avg is 45.759588
-500000   loop interval api is 22892627,         avg is 45.785254
-100000   loop interval api is 4609209,  avg is 46.092090
-100000   loop interval api is 4603376,  avg is 46.033760
-50000    loop interval api is 2296292,  avg is 45.925840
-50000    loop interval api is 2296291,  avg is 45.925820
-10000    loop interval api is 457917,   avg is 45.791700
-10000    loop interval api is 459666,   avg is 45.966600
-large names
-1000000  loop interval api is 45787297,         avg is 45.787297
-1000000  loop interval api is 45777671,         avg is 45.777671
+1000000  loop interval api is 518725428,        avg is 518.725428
+large names------------------------------------------------
+start
+1000000  loop interval api is 782732204,        avg is 782.732204
 finish
-1000000  loop interval api is 47327296,         avg is 47.327296
-1000000  loop interval api is 47303088,         avg is 47.303088
+1000000  loop interval api is 51872047,         avg is 51.872047
 count
-1000000  loop interval api is 53193297,         avg is 53.193297
-1000000  loop interval api is 53179005,         avg is 53.179005
-```
+1000000  loop interval api is 873191755,        avg is 873.191755
 
 
-
-```
-# hitrace --trace_begin -b 20480 ohos
-
-capturing trace...
 
 # hitrace_example_lz
-
-normal names
-1000000  loop interval api is 2166743759,       avg is 2166.743759
-1000000  loop interval api is 2139096382,       avg is 2139.096382
-500000   loop interval api is 1068927524,       avg is 2137.855048
-500000   loop interval api is 1067218357,       avg is 2134.436714
-100000   loop interval api is 213455396,        avg is 2134.553960
-100000   loop interval api is 213399689,        avg is 2133.996890
-50000    loop interval api is 106537094,        avg is 2130.741880
-50000    loop interval api is 106027261,        avg is 2120.545220
-10000    loop interval api is 21404252,         avg is 2140.425200
-10000    loop interval api is 21351461,         avg is 2135.146100
-large names
-1000000  loop interval api is 3217021823,       avg is 3217.021823
-1000000  loop interval api is 3240286034,       avg is 3240.286034
+normal names------------------------------------------------
+start
+1000000  loop interval api is 71589298,         avg is 71.589298
+startAsync
+1000000  loop interval api is 47335755,         avg is 47.335755
 finish
-1000000  loop interval api is 1901928191,       avg is 1901.928191
-1000000  loop interval api is 1899197316,       avg is 1899.197316
+1000000  loop interval api is 47270713,         avg is 47.270713
+finishAsync
+1000000  loop interval api is 48296505,         avg is 48.296505
 count
-1000000  loop interval api is 2295896106,       avg is 2295.896106
-1000000  loop interval api is 2295004189,       avg is 2295.004189
-```
+1000000  loop interval api is 48295630,         avg is 48.295630
+large names------------------------------------------------
+start
+1000000  loop interval api is 49488839,         avg is 49.488839
+finish
+1000000  loop interval api is 47280046,         avg is 47.280046
+count
+1000000  loop interval api is 48337630,         avg is 48.337630
 
 
-
-```
-# hitrace --trace_begin ohos
-
-capturing trace...
 
 # hitrace_example_lz
-
-normal names
-1000000  loop interval api is 2070961291,       avg is 2070.961291
-1000000  loop interval api is 2040739955,       avg is 2040.739955
-500000   loop interval api is 1020045061,       avg is 2040.090122
-500000   loop interval api is 1019757477,       avg is 2039.514954
-100000   loop interval api is 204184479,        avg is 2041.844790
-100000   loop interval api is 204299104,        avg is 2042.991040
-50000    loop interval api is 102193593,        avg is 2043.871860
-50000    loop interval api is 102148385,        avg is 2042.967700
-10000    loop interval api is 20573877,         avg is 2057.387700
-10000    loop interval api is 20482877,         avg is 2048.287700
-large names
-1000000  loop interval api is 3125960856,       avg is 3125.960856
-1000000  loop interval api is 3126714815,       avg is 3126.714815
+normal names------------------------------------------------
+start
+1000000  loop interval api is 2116461880,       avg is 2116.461880
+startAsync
+1000000  loop interval api is 2437623078,       avg is 2437.623078
 finish
-1000000  loop interval api is 1845341936,       avg is 1845.341936
-1000000  loop interval api is 1844989894,       avg is 1844.989894
+1000000  loop interval api is 1716698547,       avg is 1716.698547
+finishAsync
+1000000  loop interval api is 2412786201,       avg is 2412.786201
 count
-1000000  loop interval api is 2262451269,       avg is 2262.451269
-1000000  loop interval api is 2261783644,       avg is 2261.783644
-```
-
-
+1000000  loop interval api is 2381473447,       avg is 2381.473447
+large names------------------------------------------------
+start
+1000000  loop interval api is 3249657868,       avg is 3249.657868
+finish
+1000000  loop interval api is 1720099090,       avg is 1720.099090
+count
+1000000  loop interval api is 4157082543,       avg is 4157.082543
