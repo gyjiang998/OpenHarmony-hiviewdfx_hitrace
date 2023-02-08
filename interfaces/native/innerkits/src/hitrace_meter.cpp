@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#include <iostream>
 #include <atomic>
 #include <cinttypes>
 #include <climits>
@@ -152,7 +151,7 @@ void AddTraceMarkerLarge(const std::string& name, MarkerType& type, const int64_
     record += "|H:";
     std::string nameNew = name;
     if (name.size() > NAME_MAX_SIZE) {
-	    nameNew = name.substr(0, NAME_MAX_SIZE);
+	nameNew = name.substr(0, NAME_MAX_SIZE);
     }
     record += nameNew;
     record += " ";
@@ -196,11 +195,6 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t& tag, const std::string& na
             AddTraceMarkerLarge(name, type, value);
         }
     }
-}
-
-void SetNonInit()
-{
-    g_isHitraceMeterInit = false;
 }
 
 void UpdateTraceLabel()
