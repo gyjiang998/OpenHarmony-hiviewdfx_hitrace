@@ -53,7 +53,7 @@ constexpr int NAME_MAX_SIZE = 1000;
 constexpr int VAR_NAME_MAX_SIZE = 256;
 constexpr int NAME_NORMAL_LEN = 200;
 
-static std::string g_pid;
+static const char* g_pid;
 static const std::string EMPTY_TRACE_NAME;
 
 static std::vector<std::string> g_markTypes = {"B", "E", "S", "F", "C"};
@@ -123,7 +123,7 @@ void OpenTraceMarkerFile()
         }
     }
     g_tagsProperty = GetSysParamTags();
-    g_pid = std::to_string(getpid());
+    g_pid = std::to_string(getpid()).c_str();
 
     if (WatchParameter(KEY_TRACE_TAG.c_str(), ParameterChange, nullptr) != 0) {
         HiLog::Error(LABEL, "WatchParameter %{public}s failed", KEY_TRACE_TAG.c_str());
@@ -167,7 +167,6 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t& tag, const std::string& na
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
-    cout << "g_isHitraceMeterInit: " << g_isHitraceMeterInit << endl;
     if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
         struct timespec ts = { 0, 0 };
         if (clock_gettime(CLOCK_MONOTONIC, &ts) == -1 || ts.tv_sec < 20) { // 20 : register after boot 20s
@@ -183,14 +182,14 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t& tag, const std::string& na
             int bytes = 0;
             if (type == MARKER_BEGIN) {
                 bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "B|%s|H:%s ", g_pid.c_str(), name.c_str());
+                    "B|%s|H:%s ", g_pid, name.c_str());
             } else if (type == MARKER_END) {
                 bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "E|%s|", g_pid.c_str());
+                    "E|%s|", g_pid);
             } else {
                 std::string marktypestr = g_markTypes[type];
                 bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "%s|%s|H:%s %lld", marktypestr.c_str(), g_pid.c_str(), name.c_str(), value);
+                    "%s|%s|H:%s %lld", marktypestr.c_str(), g_pid, name.c_str(), value);
             }
             WriteToTraceMarker(buf, bytes);
         } else {
@@ -410,4 +409,3 @@ HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ..
     }
     AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
 }
-
