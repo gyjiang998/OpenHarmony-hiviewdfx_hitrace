@@ -64,7 +64,6 @@ constexpr uint64_t HITRACE_TAG = 0xD002D33;
 const constexpr OHOS::HiviewDFX::HiLogLabel LABEL = {LOG_CORE, HITRACE_TAG, "Hitrace_TEST"};
 const uint64_t TAG = HITRACE_TAG_OHOS;
 static string g_traceRootPath;
-std::atomic<bool> g_isHitraceMeterInit(false);
 
 bool SetProperty(const string& property, const string& value);
 string GetProperty(const string& property, const string& value);
