@@ -872,4 +872,3 @@ HWTEST_F(HitraceNDKTest, StartTrace_025, TestSize.Level1)
 } // namespace HitraceTest
 } // namespace HiviewDFX
 } // namespace OHOS
-
