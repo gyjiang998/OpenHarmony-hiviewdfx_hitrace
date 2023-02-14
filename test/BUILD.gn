@@ -100,4 +100,7 @@ group("unittest") {
   if (support_jsapi) {
     deps += [ "unittest/common/napi:unittest" ]
   }
+  if (product_name == "rk3568" && target_cpu == "arm64") {
+    deps += [ "unittest/rust/hitracechain:rust_hitracechain_test" ]
+  }
 }
