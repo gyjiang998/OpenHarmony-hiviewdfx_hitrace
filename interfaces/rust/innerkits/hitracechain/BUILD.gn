@@ -1,0 +1,61 @@
+# Copyright (C) 2023 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+
+ohos_rust_shared_library("hitracechain_rust") {
+  sources = [
+    "src/lib.rs",
+    "src/macros.rs",
+  ]
+
+  deps = [ ":hitracechain_c_wrapper" ]
+
+  external_deps = [ "hitrace_native:libhitracechain" ]
+
+  crate_name = "hitracechain"
+  crate_type = "dylib"
+
+  part_name = "hitrace_native"
+  subsystem_name = "hiviewdfx"
+}
+
+config("hitracechain_c_wrapper_pub_config") {
+  visibility = [ ":*" ]
+
+  include_dirs =
+      [ "//base/hiviewdfx/hitrace/frameworks/native/c_wrapper/include" ]
+}
+
+ohos_shared_library("hitracechain_c_wrapper") {
+  include_dirs = [
+    "//base/hiviewdfx/hitrace/frameworks/native",
+    "//base/hiviewdfx/hitrace/frameworks/native/c_wrapper/include",
+    "//base/hiviewdfx/hitrace/interfaces/native/innerkits/include",
+    "//commonlibrary/c_utils/base/include",
+  ]
+
+  public_configs = [ ":hitracechain_c_wrapper_pub_config" ]
+
+  sources = [ "//base/hiviewdfx/hitrace/frameworks/native/c_wrapper/source/hitracechain_c_wrapper.c" ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hitrace_native:libhitracechain",
+  ]
+
+  output_extension = "so"
+
+  part_name = "hitrace_native"
+  subsystem_name = "hiviewdfx"
+}
