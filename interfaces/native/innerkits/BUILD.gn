@@ -70,6 +70,10 @@ ohos_shared_library("hitrace_meter") {
     "platformsdk",
   ]
   part_name = "hitrace_native"
+  install_images = [
+    "system",
+    "updater",
+  ]
   subsystem_name = "hiviewdfx"
 }
 
