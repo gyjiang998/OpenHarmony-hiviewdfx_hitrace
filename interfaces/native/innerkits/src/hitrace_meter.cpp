@@ -49,8 +49,8 @@ const std::string KEY_APP_NUMBER = "debug.hitrace.app_number";
 const std::string KEY_RO_DEBUGGABLE = "ro.debuggable";
 const std::string KEY_PREFIX = "debug.hitrace.app_";
 
-constexpr int NAME_MAX_SIZE = 1000;
-constexpr int VAR_NAME_MAX_SIZE = 256;
+constexpr int NAME_MAX_SIZE = 960;
+constexpr int VAR_NAME_MAX_SIZE = 900;
 constexpr int NAME_NORMAL_LEN = 200;
 
 static const int PID_BUF_SIZE = 6;
@@ -153,7 +153,7 @@ void WriteToTraceMarker(const char* buf, const int count)
     }
 }
 
-void AddTraceMarkerLarge(const std::string& name, MarkerType& type, const int64_t& value)
+void AddTraceMarkerLarge(const std::string& name, MarkerType type, const int64_t value)
 {
     std::string record;
     record += g_markTypes[type];
@@ -172,7 +172,7 @@ void AddTraceMarkerLarge(const std::string& name, MarkerType& type, const int64_
     WriteToTraceMarker(record.c_str(), record.size());
 }
 
-void AddHitraceMeterMarker(MarkerType type, uint64_t& tag, const std::string& name, const int64_t& value)
+void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const int64_t value)
 {
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
