@@ -32,7 +32,8 @@ ohos_shared_library("libhitracechain") {
   } else {
     install_enable = false
   }
-
+  install_images = [ system_base_dir ]
+  relative_install_dir = "chipset-pub-sdk"
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
 }
@@ -97,6 +98,8 @@ ohos_prebuilt_etc("hitrace.para.dac") {
   module_install_dir = "etc/param"
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
+  install_images = [ system_base_dir ]
+  relative_install_dir = "chipset-pub-sdk"
 }
 
 group("hitrace_etc") {
