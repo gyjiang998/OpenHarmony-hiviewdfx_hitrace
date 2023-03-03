@@ -16,9 +16,35 @@
 #ifndef HIVIEWDFX_HITRACECHAIN_C_H
 #define HIVIEWDFX_HITRACECHAIN_C_H
 
-#include <endian.h>
 #include <stdarg.h>
 #include <stdint.h>
+
+#ifndef __WIN32
+#include <endian.h>
+#else
+#define be64toh(x) htobe64(x)
+#define htobe64(x)                                \
+({                                                \
+    union {                                       \
+        unsigned int i_;                          \
+        unsigned char big_;                       \
+    } endian = {1};                               \
+    unsigned long long y = x;                     \
+    if (endian.big_) {                            \
+        y = ((x & 0xff00000000000000ull) >> 56) | \
+            ((x & 0x00ff000000000000ull) >> 40) | \
+            ((x & 0x0000ff0000000000ull) >> 24) | \
+            ((x & 0x000000ff00000000ull) >> 8) |  \
+            ((x & 0x00000000ff000000ull) << 8) |  \
+            ((x & 0x0000000000ff0000ull) << 24) | \
+            ((x & 0x000000000000ff00ull) << 40) | \
+            ((x & 0x00000000000000ffull) << 56);  \
+    } else {                                      \
+        y = x;                                    \
+    }                                             \
+    y;                                            \
+})
+#endif
 
 #ifdef __cplusplus
 extern "C" {
