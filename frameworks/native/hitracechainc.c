@@ -111,7 +111,7 @@ static inline int HiTraceChainGetDeviceId(void)
         struct timeval tv;
         gettimeofday(&tv, NULL);
         srand(tv.tv_sec);
-        deviceId = random();
+        deviceId = rand();
     }
     return deviceId;
 }
