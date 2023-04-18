@@ -22,5 +22,6 @@ ohos_rust_shared_library("hitrace_meter_rust") {
   crate_type = "dylib"
 
   subsystem_name = "hiviewdfx"
-  part_name = "hitrace"
+  part_name = "hitrace_native"
 }
+

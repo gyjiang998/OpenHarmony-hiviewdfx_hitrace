@@ -29,6 +29,6 @@ ohos_shared_library("hitracechain_c_wrapper") {
 
   output_extension = "so"
 
-  part_name = "hitrace"
+  part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
 }
