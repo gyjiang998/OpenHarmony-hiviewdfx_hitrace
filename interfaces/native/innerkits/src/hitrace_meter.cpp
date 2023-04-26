@@ -147,10 +147,7 @@ void WriteFailedLog()
 
 void WriteToTraceMarker(const char* buf, const int count)
 {
-    if (UNEXPECTANTLY(count <= 0)) {
-        return;
-    }
-    if (UNEXPECTANTLY(count >= BUFFER_LEN)) {
+    if (UNEXPECTANTLY(count <= 0) || UNEXPECTANTLY(count >= BUFFER_LEN)) {
         return;
     }
     if (write(g_markerFd, buf, count) < 0) {
