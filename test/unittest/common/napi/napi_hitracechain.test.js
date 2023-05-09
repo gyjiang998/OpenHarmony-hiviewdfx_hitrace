@@ -113,4 +113,29 @@ describe('hiTraceChainJsUnitTest', function () {
         hiTraceChain.end(traceId)
         done();
     });
+
+    /**
+     * @tc.name: hiTraceChainJsUnitTest006
+     * @tc.desc: test hiTraceChain.begin with undefined flag
+     * @tc.type: FUNC
+     */
+    it('hiTraceChainJsUnitTest006', 0, async function (done) {
+        let traceId = hiTraceChain.begin("hiTraceChainJsUnitTest006", undefined)
+        expect(hiTraceChain.isValid(traceId)).assertTrue()
+        hiTraceChain.end(traceId)
+        done()
+    });
+
+    /**
+     * @tc.name: hiTraceChainJsUnitTest007
+     * @tc.desc: test hiTraceChain.tracepoint with undefined msg
+     * @tc.type: FUNC
+     */
+    it('hiTraceChainJsUnitTest007', 0, async function (done) {
+        let traceId = hiTraceChain.begin("hiTraceChainJsUnitTest007")
+        hiTraceChain.tracepoint(hiTraceChain.HiTraceCommunicationMode.DEFAULT,
+            hiTraceChain.HiTraceTracepointType.CS, traceId, undefined)
+        hiTraceChain.end(traceId);
+        done();
+    });
 });
