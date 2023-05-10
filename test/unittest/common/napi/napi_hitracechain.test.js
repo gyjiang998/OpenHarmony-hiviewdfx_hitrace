@@ -82,8 +82,10 @@ describe('hiTraceChainJsUnitTest', function () {
      */
      it('hiTraceChainJsUnitTest003', 0, async function (done) {
         let traceId = hiTraceChain.begin("hiTraceChainJsUnitTest003")
+        expect(hiTraceChain.isValid(traceId)).assertTrue()
         hiTraceChain.tracepoint(hiTraceChain.HiTraceCommunicationMode.DEFAULT,
             hiTraceChain.HiTraceTracepointType.CS, traceId, "hiTraceChainJsUnitTest003 test case")
+        expect(hiTraceChain.isValid(traceId)).assertTrue()
         hiTraceChain.end(traceId);
         done();
     });
@@ -111,6 +113,33 @@ describe('hiTraceChainJsUnitTest', function () {
         let traceId = hiTraceChain.begin("hiTraceChainJsUnitTest005", "testp1", "testp2")
         expect(!hiTraceChain.isValid(traceId)).assertTrue()
         hiTraceChain.end(traceId)
+        done();
+    });
+
+    /**
+     * @tc.name: hiTraceChainJsUnitTest006
+     * @tc.desc: test hiTraceChain.begin with undefined flag
+     * @tc.type: FUNC
+     */
+    it('hiTraceChainJsUnitTest006', 0, async function (done) {
+        let traceId = hiTraceChain.begin("hiTraceChainJsUnitTest006", undefined)
+        expect(hiTraceChain.isValid(traceId)).assertTrue()
+        hiTraceChain.end(traceId)
+        done()
+    });
+
+    /**
+     * @tc.name: hiTraceChainJsUnitTest007
+     * @tc.desc: test hiTraceChain.tracepoint with undefined msg
+     * @tc.type: FUNC
+     */
+    it('hiTraceChainJsUnitTest007', 0, async function (done) {
+        let traceId = hiTraceChain.begin("hiTraceChainJsUnitTest007")
+        expect(hiTraceChain.isValid(traceId)).assertTrue()
+        hiTraceChain.tracepoint(hiTraceChain.HiTraceCommunicationMode.DEFAULT,
+            hiTraceChain.HiTraceTracepointType.CS, traceId, undefined)
+        expect(hiTraceChain.isValid(traceId)).assertTrue()
+        hiTraceChain.end(traceId);
         done();
     });
 });
