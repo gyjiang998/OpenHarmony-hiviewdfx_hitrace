@@ -88,12 +88,33 @@ ohos_unittest("HitraceNDKTest") {
   ]
 }
 
+ohos_unittest("HitraceTest") {
+  module_out_path = module_output_path
+
+  sources = [ "unittest/hitrace/hitrace_test.cpp" ]
+
+  include_dirs =
+      [ "//base/hiviewdfx/hitrace/interfaces/native/innerkits/include" ]
+
+  deps = [
+    "//base/hiviewdfx/hitrace/interfaces/native/innerkits:hitrace",
+    "//third_party/googletest:gtest_main",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog_native:libhilog",
+    "init:libbegetutil",
+  ]
+}
+
 group("unittest") {
   testonly = true
   deps = [
     ":HitraceCTest",
     ":HitraceCppTest",
     ":HitraceNDKTest",
+    ":HitraceTest",
   ]
   if (support_jsapi) {
     deps += [ "unittest/common/napi:unittest" ]

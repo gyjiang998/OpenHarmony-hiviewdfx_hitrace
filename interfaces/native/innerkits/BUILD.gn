@@ -58,6 +58,31 @@ ohos_static_library("hitrace_inner") {
   subsystem_name = "hiviewdfx"
 }
 
+ohos_shared_library("hitrace") {
+  include_dirs = [
+    "./include",
+    "//commonlibrary/c_utils/base/include",
+    "//third_party/zlib",
+  ]
+
+  sources = [ "./src/hitrace.cpp" ]
+
+  deps = [
+    "//base/hiviewdfx/hitrace/config:hitrace_utils",
+    "//third_party/jsoncpp:jsoncpp",
+    "//third_party/zlib:libz",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog_native:libhilog",
+    "init:libbegetutil",
+  ]
+
+  part_name = "hitrace_native"
+  subsystem_name = "hiviewdfx"
+}
+
 ohos_shared_library("hitrace_meter") {
   public_configs = [ ":hitrace_meter_config" ]
   deps = [
@@ -66,6 +91,7 @@ ohos_shared_library("hitrace_meter") {
     ":libhitracechain",
   ]
   external_deps = [ "c_utils:utils" ]
+  include_dirs = [ "//commonlibrary/c_utils/base/include" ]
   output_extension = "so"
 
   innerapi_tags = [
