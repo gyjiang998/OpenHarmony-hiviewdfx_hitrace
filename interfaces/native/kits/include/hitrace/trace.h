@@ -13,8 +13,8 @@
  * limitations under the License.
  */
 
-#ifndef HITRACE_METER_NDK_H
-#define HITRACE_METER_NDK_H
+#ifndef HIVIEWDFX_HITRACE_H
+#define HIVIEWDFX_HITRACE_H
 /**
  * @addtogroup Hitrace
  * @{
@@ -28,7 +28,7 @@
  */
 
 /**
- * @file hitrace_meter_ndk.h
+ * @file trace.h
  *
  * @brief Defines the dotting functions of the Hitrace module.
  *
@@ -37,7 +37,7 @@
  *
  * Sample code:\n
  * Defining the service domain:\n
- * #include <hitrace/hitrace_meter_ndk.h>\n
+ * #include <hitrace/trace.h>\n
  * Outputting logs:\n
  * OH_HiTrace_StartTrace(name);\n
  * OH_HiTrace_FinishTrace();\n
@@ -105,4 +105,4 @@ void OH_HiTrace_CountTrace(const char *name, int64_t count);
 #ifdef __cplusplus
 }
 #endif
-#endif // HITRACE_METER_NDK_H
+#endif // HIVIEWDFX_HITRACE_H
