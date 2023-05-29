@@ -4,7 +4,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -16,9 +16,9 @@
 #include "hitrace/trace.h"
 #include "hitrace_meter_wrapper.h"
 
-void OH_HiTrace_StartTrace(const char* value)
+void OH_HiTrace_StartTrace(const char *name)
 {
-    StartTraceCwrapper(value);
+    StartTraceCwrapper(name);
 }
 
 void OH_HiTrace_FinishTrace()
@@ -26,17 +26,17 @@ void OH_HiTrace_FinishTrace()
     FinishTraceCwrapper();
 }
 
-void OH_HiTrace_StartAsyncTrace(const char* value, int32_t taskId)
+void OH_HiTrace_StartAsyncTrace(const char *name, int32_t taskId)
 {
-    StartAsyncTraceCwrapper(value, taskId);
+    StartAsyncTraceCwrapper(name, taskId);
 }
 
-void OH_HiTrace_FinisAsynchTrace(const char* value, int32_t taskId)
+void OH_HiTrace_FinisAsynchTrace(const char *name, int32_t taskId)
 {
-    FinishAsyncTraceCwrapper(value, taskId);
+    FinishAsyncTraceCwrapper(name, taskId);
 }
 
-void OH_HiTrace_CountTrace(const char* value, int64_t count)
+void OH_HiTrace_CountTrace(const char *name, int64_t count)
 {
-    CountTraceCwrapper(value, count);
+    CountTraceCwrapper(name, count);
 }

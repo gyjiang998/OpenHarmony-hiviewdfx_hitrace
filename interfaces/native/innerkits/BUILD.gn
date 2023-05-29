@@ -47,9 +47,9 @@ config("hitrace_meter_config") {
 }
 
 ohos_static_library("hitrace_inner") {
-  sources = [ 
+  sources = [
     "src/hitrace_meter.cpp",
-    "src/hitrace_meter_wrapper.cpp"
+    "src/hitrace_meter_wrapper.cpp",
   ]
   public_configs = [ ":hitrace_meter_config" ]
   external_deps = [

@@ -4,7 +4,7 @@
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
@@ -19,7 +19,8 @@
  * @addtogroup Hitrace
  * @{
  *
- * @brief In the OpenHarmony, HiTrace provides developers with maintenance and test interfaces for service process call chain tracing.
+ * @brief In the OpenHarmony, HiTrace provides developers with maintenance and test interfaces for service process call
+ * chain tracing.
  *
  * @syscap SystemCapability.HiviewDFX.HiLog
  *
@@ -31,17 +32,19 @@
  *
  * @brief Defines the dotting functions of the Hitrace module.
  *
- * This module traces process tracks and measures program execution performance, Enter a task name or task ID to start dotting.
+ * This module traces process tracks and measures program execution performance, Enter a task name or task ID to start
+ * dotting.
  *
  * Sample code:\n
  * Defining the service domain:\n
- *     #include <hitrace/hitrace_meter_ndk.h>\n
+ * #include <hitrace/hitrace_meter_ndk.h>\n
  * Outputting logs:\n
- *     OH_HiTrace_StartTrace(name);\n
- *     OH_HiTrace_FinishTrace();\n
+ * OH_HiTrace_StartTrace(name);\n
+ * OH_HiTrace_FinishTrace();\n
  * Output result:\n
- *     state_change_ha-875     (    622) [000] ....    53.498890: tracing_mark_write: B|622|H:virtual bool OHOS::AppExecFwk::BundleMgrProxy::GetBundleNameForUid(const int, std::string &)\n
- *     state_change_ha-875     (    622) [000] ....    53.501302: tracing_mark_write: E|622|\n
+ * state_change_ha-875     (    622) [000] ....    53.498890: tracing_mark_write: B|622|H:virtual bool
+ * OHOS::AppExecFwk::BundleMgrProxy::GetBundleNameForUid(const int, std::string &)\n state_change_ha-875     (    622)
+ * [000] ....    53.501302: tracing_mark_write: E|622|\n
  * @since 10
  */
 #include <stdint.h>
@@ -53,12 +56,13 @@ extern "C" {
 /**
  * @brief start a task.
  *
- * Marks the start of a pre-trace time-consuming task. By default, dotting tasks with the same name are executed in serial mode.
+ * Marks the start of a pre-trace time-consuming task. By default, dotting tasks with the same name are executed in
+ * serial mode.
  *
  * @param name task name, you can trace the entire call chain based on the task name.
  * @since 10
  */
-void OH_HiTrace_StartTrace(const char* name);
+void OH_HiTrace_StartTrace(const char *name);
 
 /**
  * @brief finish a task.
@@ -77,7 +81,7 @@ void OH_HiTrace_FinishTrace();
  * If the tasks with the same name are executed in serial mode, the task IDs can be the same.
  * @since 10
  */
-void OH_HiTrace_StartAsyncTrace(const char* name, int32_t taskId);
+void OH_HiTrace_StartAsyncTrace(const char *name, int32_t taskId);
 
 /**
  * @brief finish a async task.
@@ -88,7 +92,7 @@ void OH_HiTrace_StartAsyncTrace(const char* name, int32_t taskId);
  * The name and taskId of finishTrace must be the same as those of startTrace at the start of the flow.
  * @since 10
  */
-void OH_HiTrace_FinishAsyncTrace(const char* name, int32_t taskId);
+void OH_HiTrace_FinishAsyncTrace(const char *name, int32_t taskId);
 
 /**
  * @brief count trace.
@@ -96,7 +100,7 @@ void OH_HiTrace_FinishAsyncTrace(const char* name, int32_t taskId);
  * Calculate the total number of tasks with the same task name.
  * @since 10
  */
-void OH_HiTrace_CountTrace(const char* name, int64_t count);
+void OH_HiTrace_CountTrace(const char *name, int64_t count);
 
 #ifdef __cplusplus
 }
