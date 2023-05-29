@@ -76,7 +76,7 @@ void OH_HiTrace_FinishTrace();
 /**
  * @brief start a async task.
  *
- * If multiple tasks with the same name need to be traced or the same task needs to be traced for multiple times 
+ * If multiple tasks with the same name need to be traced or the same task needs to be traced for multiple times
  * and the tasks are executed at the same time, the task ID of the startTrace interface is different each time.
  * If the tasks with the same name are executed in serial mode, the task IDs can be the same.
  * @since 10
@@ -86,7 +86,7 @@ void OH_HiTrace_StartAsyncTrace(const char *name, int32_t taskId);
 /**
  * @brief finish a async task.
  *
- * If multiple tasks with the same name need to be traced or the same task needs to be traced for multiple times 
+ * If multiple tasks with the same name need to be traced or the same task needs to be traced for multiple times
  * and the tasks are executed at the same time, the task ID of the startTrace interface is different each time.
  * If the tasks with the same name are executed in serial mode, the task IDs can be the same.
  * The name and taskId of finishTrace must be the same as those of startTrace at the start of the flow.
@@ -96,7 +96,7 @@ void OH_HiTrace_FinishAsyncTrace(const char *name, int32_t taskId);
 
 /**
  * @brief count trace.
- * 
+ *
  * Calculate the total number of tasks with the same task name.
  * @since 10
  */
