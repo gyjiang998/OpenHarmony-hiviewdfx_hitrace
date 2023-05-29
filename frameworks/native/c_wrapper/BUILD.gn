@@ -24,10 +24,7 @@ ohos_shared_library("hitracechain_c_wrapper") {
 
   deps = [ "../../../interfaces/native/innerkits:libhitracechain" ]
 
-  external_deps = [
-    "c_utils:utils",
-    "hitrace_native:libhitracechain",
-  ]
+  external_deps = [ "c_utils:utils" ]
 
   output_extension = "so"
 
