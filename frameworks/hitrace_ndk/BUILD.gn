@@ -14,19 +14,12 @@
 import("//build/ohos.gni")
 
 ohos_shared_library("hitrace_ndk") {
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
   include_dirs = [
-    "../../interfaces/native/kits/include/",
     "../include/",
+    "../../interfaces/native/kits/include/",
   ]
 
   sources = [ "hitrace_meter_ndk.c" ]
-
-  external_deps = [ "hitrace_native:hitrace_meter" ]
 
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
