@@ -140,12 +140,12 @@ void OpenTraceMarkerFile()
 }
 }; // namespace
 
-void WriteFailedLog()
+static void WriteFailedLog()
 {
     HiLog::Error(LABEL, "write trace_marker failed, %{public}d", errno);
 }
 
-void WriteToTraceMarker(const char* buf, const int count)
+static void WriteToTraceMarker(const char* buf, const int count)
 {
     if (UNEXPECTANTLY(count <= 0)) {
         return;
@@ -158,7 +158,7 @@ void WriteToTraceMarker(const char* buf, const int count)
     }
 }
 
-void AddTraceMarkerLarge(const std::string& name, MarkerType type, const int64_t value)
+static void AddTraceMarkerLarge(const std::string& name, MarkerType type, const int64_t value)
 {
     std::string record;
     record += g_markTypes[type];
@@ -182,7 +182,7 @@ void AddTraceMarkerLarge(const std::string& name, MarkerType type, const int64_t
     WriteToTraceMarker(record.c_str(), record.size());
 }
 
-void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const int64_t value)
+static void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const int64_t value)
 {
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
