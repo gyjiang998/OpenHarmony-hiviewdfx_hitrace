@@ -15,19 +15,13 @@
 
 #include "hitrace_meter_wrapper.h"
 #include "hitrace_meter.h"
-#include "hilog/log.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-using namespace OHOS::HiviewDFX;
-uint64_t HITRACE_TAG_WRAPPER = 0xD002D39;
-OHOS::HiviewDFX::HiLogLabel LABEL = {LOG_CORE, HITRACE_TAG_WRAPPER, "HitraceMeterWrapper"};
-
 void StartTraceCwrapper(const char *value)
 {
-    HiLog::Error(LABEL, "StartTraceCwrapper");
     StartTrace(HITRACE_TAG_APP, value);
 }
 

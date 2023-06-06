@@ -246,7 +246,6 @@ void StartTraceWrapper(uint64_t label, const char *value)
 
 void StartTrace(uint64_t label, const string& value, float limit UNUSED_PARAM)
 {
-    HiLog::Error(LABEL, "StartTrace: %{public}s", value.c_str());
     AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0);
 }
 

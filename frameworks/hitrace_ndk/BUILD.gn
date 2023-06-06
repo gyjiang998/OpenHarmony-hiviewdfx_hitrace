@@ -23,6 +23,7 @@ ohos_shared_library("hitrace_ndk") {
 
   deps = [ "../../interfaces/native/innerkits:hitrace_meter" ]
 
+  innerapi_tags = [ "ndk" ]
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
 }
