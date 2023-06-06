@@ -163,7 +163,6 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_001, TestSize.Level0)
     uint64_t start = GetNow();
     TraceRetInfo ret = DumpTrace();
     uint64_t end = GetNow();
-    HiLog::Info(LABEL, "DumpForServiceMode_001 cost: %{public}lu us.", end - start);
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -238,7 +237,6 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_002, TestSize.Level0)
     // Remove outputFileName in g_hitraceFilesTable
     EraseFile(outputFileName);
     uint64_t end = GetNow();
-    HiLog::Info(LABEL, "DumpForServiceMode_002 cost: %{public}lu us.", end - start);
 
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(TraverseFiles(ret.outputFiles, outputFileName)) << "file created by user is not exists.";
@@ -270,7 +268,6 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_003, TestSize.Level0)
     
     TraceRetInfo ret = DumpTrace();
     uint64_t end = GetNow();
-    HiLog::Info(LABEL, "DumpForServiceMode_003 cost: %{public}lu us.", end - start);
 
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_FALSE(TraverseFiles(ret.outputFiles, outputFileName))
