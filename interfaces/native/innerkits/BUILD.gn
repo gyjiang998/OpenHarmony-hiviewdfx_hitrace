@@ -33,10 +33,6 @@ ohos_shared_library("libhitracechain") {
     install_enable = false
   }
 
-  innerapi_tags = [
-    "chipsetsdk_indirect",
-    "platformsdk",
-  ]
   part_name = "hitrace_native"
   subsystem_name = "hiviewdfx"
 }
@@ -46,11 +42,15 @@ config("hitrace_meter_config") {
   include_dirs = [
     "include/hitrace_meter",
     "include",
+    "../../../frameworks/include/",
   ]
 }
 
 ohos_static_library("hitrace_inner") {
-  sources = [ "src/hitrace_meter.cpp" ]
+  sources = [
+    "src/hitrace_meter.cpp",
+    "src/hitrace_meter_wrapper.cpp",
+  ]
   public_configs = [ ":hitrace_meter_config" ]
   external_deps = [
     "hilog_native:libhilog",
@@ -63,7 +63,10 @@ ohos_static_library("hitrace_inner") {
 }
 
 ohos_shared_library("hitrace_dump") {
-  include_dirs = [ "./include" ]
+  include_dirs = [
+    "./include",
+    "//commonlibrary/c_utils/base/include",
+  ]
 
   sources = [ "./src/hitrace_dump.cpp" ]
 
