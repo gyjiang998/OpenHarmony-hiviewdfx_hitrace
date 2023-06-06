@@ -63,10 +63,10 @@ bool CreateFile(std::string outputFileName)
 
 void EraseFile(std::string outputFileName)
 {
-    for (auto iter = OHOS::HiviewDFX::Hitrace::g_traceFilesTable.begin();
-                iter != OHOS::HiviewDFX::Hitrace::g_traceFilesTable.end();) {
+    for (auto iter = OHOS::HiviewDFX::Hitrace::g_hitraceFilesTable.begin();
+                iter != OHOS::HiviewDFX::Hitrace::g_hitraceFilesTable.end();) {
         if (strcmp(iter->first.c_str(), outputFileName.c_str())) {
-            iter = OHOS::HiviewDFX::Hitrace::g_traceFilesTable.erase(iter);
+            iter = OHOS::HiviewDFX::Hitrace::g_hitraceFilesTable.erase(iter);
             continue;
         }
         iter++;
@@ -163,7 +163,7 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_001, TestSize.Level0)
     uint64_t start = GetNow();
     TraceRetInfo ret = DumpTrace();
     uint64_t end = GetNow();
-    HiLog::Info(LABEL, "DumpForServiceMode_001 cost: %{public}llu us.\n", end - start);
+    HiLog::Info(LABEL, "DumpForServiceMode_001 cost: %{public}lu us.\n", end - start);
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -231,14 +231,14 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_002, TestSize.Level0)
     std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
         + "_" + std::to_string(nowUsec) + ".sys";
     ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
-    OHOS::HiviewDFX::Hitrace::g_traceFilesTable.push_back({outputFileName, nowSec});
+    OHOS::HiviewDFX::Hitrace::g_hitraceFilesTable.push_back({outputFileName, nowSec});
     HiLog::Info(LABEL, "outputFileName: %{public}s\n", outputFileName.c_str());
     
     TraceRetInfo ret = DumpTrace();
-    // Remove outputFileName in g_traceFilesTable
+    // Remove outputFileName in g_hitraceFilesTable
     EraseFile(outputFileName);
     uint64_t end = GetNow();
-    HiLog::Info(LABEL, "DumpForServiceMode_002 cost: %{public}llu us.\n", end - start);
+    HiLog::Info(LABEL, "DumpForServiceMode_002 cost: %{public}lu us.\n", end - start);
 
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(TraverseFiles(ret.outputFiles, outputFileName)) << "file created by user is not exists.";
@@ -265,12 +265,12 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_003, TestSize.Level0)
     std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
         + "_" + std::to_string(nowUsec) + ".sys";
     ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
-    OHOS::HiviewDFX::Hitrace::g_traceFilesTable.push_back({outputFileName, nowSec});
+    OHOS::HiviewDFX::Hitrace::g_hitraceFilesTable.push_back({outputFileName, nowSec});
     HiLog::Info(LABEL, "outputFileName: %{public}s\n", outputFileName.c_str());
     
     TraceRetInfo ret = DumpTrace();
     uint64_t end = GetNow();
-    HiLog::Info(LABEL, "DumpForServiceMode_003 cost: %{public}llu us.\n", end - start);
+    HiLog::Info(LABEL, "DumpForServiceMode_003 cost: %{public}lu us.\n", end - start);
 
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_FALSE(TraverseFiles(ret.outputFiles, outputFileName))
