@@ -16,8 +16,9 @@
 #ifndef HITRACE_METER_WRAPPER_H
 #define HITRACE_METER_WRAPPER_H
 
-#include "hitrace/trace.h"
 #include <stdint.h>
+
+#include "hitrace/trace.h"
 
 #ifdef __cplusplus
 extern "C" {
