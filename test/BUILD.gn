@@ -38,6 +38,15 @@ ohos_unittest("HitraceCTest") {
   ]
 }
 
+config("hitrace_capi_test_config") {
+  visibility = [ ":*" ]
+
+  include_dirs = [
+    ".",
+    "../interfaces/native/kits/include/",
+  ]
+}
+
 ohos_unittest("HitraceCapiTest") {
   module_out_path = module_output_path
 
