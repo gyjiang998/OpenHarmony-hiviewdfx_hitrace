@@ -612,7 +612,7 @@ bool WriteCpuSnapshotRaw(int outFd)
             break;
         }
     }
-    WriteStrToFile("snapshot", "0");
+    WriteStrToFile("snapshot", "2");
     HiLog::Info(LABEL, "WriteCpuSnapshotRaw: read snapshot_raw done.");
     return ret;
 }
