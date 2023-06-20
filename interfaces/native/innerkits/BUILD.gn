@@ -39,7 +39,9 @@ ohos_shared_library("libhitracechain") {
     "platformsdk",
   ]
 
-  version_script = "libhitracechain.map"
+  if (!is_asan) {
+    version_script = "libhitracechain.map"
+  }
 
   part_name = "hitrace_native"
 
