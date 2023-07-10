@@ -1,5 +1,5 @@
 {
-  "name": "@ohos/hitrace_native",
+  "name": "@ohos/hitrace",
   "description": "cross-thread, cross-process, and cross-device service call chain",
   "version": "4.0",
   "license": "Apache License 2.0",
@@ -10,7 +10,7 @@
   "dirs": {},
   "scripts": {},
   "component": {
-    "name": "hitrace_native",
+    "name": "hitrace",
     "subsystem": "hiviewdfx",
     "syscap": [
       "SystemCapability.HiviewDFX.HiTrace"
@@ -41,8 +41,7 @@
         "//base/hiviewdfx/hitrace/interfaces/native/innerkits:libhitracechain",
         "//base/hiviewdfx/hitrace/interfaces/js/kits:hitrace_napi",
         "//base/hiviewdfx/hitrace/interfaces/rust/innerkits/hitracechain:hitracechain_rust",
-        "//base/hiviewdfx/hitrace/interfaces/rust/innerkits/hitrace_meter:hitrace_meter_rust",
-        "//base/hiviewdfx/hitrace/frameworks/hitrace_ndk:hitrace_ndk"
+        "//base/hiviewdfx/hitrace/interfaces/rust/innerkits/hitrace_meter:hitrace_meter_rust"
       ],
       "inner_kits": [
         {
