@@ -113,6 +113,28 @@ void HitraceDumpTest::TearDownTestCase()
 }
 
 /**
+ * @tc.name: DumpForCmdMode_001
+ * @tc.desc: The correct usage of grasping trace in CMD_MODE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForCmdMode_001, TestSize.Level0)
+{
+    std::string args = "tags:sched,freq,disk,sync,memreclaim,binder,ohos,graphic,ability,ark,app,zcamera,zmedia,ace,samgr clockType:boot bufferSize:10240 overwrite:1 output:/data/local/tmp/mytrace.sys";
+    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
+    std::cout << "start" << std::endl;
+    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    sleep(20);
+    
+    TraceRetInfo ret = DumpTraceOff();
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(ret.outputFiles.size() > 0);
+
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+    std::cout << "end, please ctrl + C quit." << std::endl;
+    sleep(180);
+}
+
+/**
  * @tc.name: GetTraceModeTest_001
  * @tc.desc: test GetTraceMode() service mode
  * @tc.type: FUNC
@@ -163,26 +185,6 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_001, TestSize.Level0)
     TraceRetInfo ret = DumpTrace();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
-
-/**
- * @tc.name: DumpForCmdMode_001
- * @tc.desc: The correct usage of grasping trace in CMD_MODE.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpForCmdMode_001, TestSize.Level0)
-{
-    std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
-    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
-
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
-    sleep(1);
-    
-    TraceRetInfo ret = DumpTraceOff();
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(ret.outputFiles.size() > 0);
-
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
