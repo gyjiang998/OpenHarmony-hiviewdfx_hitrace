@@ -136,6 +136,7 @@ std::vector<std::pair<std::string, int>> g_traceFilesTable;
 std::vector<std::string> g_outputFilesForCmd;
 
 TraceParams g_currentTraceParams = {};
+int g_rawDataLength = 0;
 
 std::vector<std::string> Split(const std::string &str, char delimiter)
 {
@@ -562,6 +563,9 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd)
     write(outFd, reinterpret_cast<char *>(&contentHeader), sizeof(contentHeader));
     lseek(outFd, pos, SEEK_SET);
     close(srcFd);
+    if (contentType >= CONTENT_TYPE_CPU_RAW) {
+        g_rawDataLength += readLen;
+    }
     return true;
 }
 
@@ -628,6 +632,7 @@ bool WriteCpuRaw(int outFd)
 {
     int cpuNums = GetCpuProcessors();
     int ret = true;
+    g_rawDataLength = 0;
     uint8_t type = CONTENT_TYPE_CPU_RAW;
     for (int i = 0; i < cpuNums; i++) {
         std::string src = g_traceRootPath + "per_cpu/cpu" + std::to_string(i) + "/trace_pipe_raw";
@@ -635,6 +640,11 @@ bool WriteCpuRaw(int outFd)
             ret = false;
             break;
         }
+    }
+
+    if (g_rawDataLength <= 0) {
+        HiLog::Error(LABEL, "read raw data length: %{public}d.", g_rawDataLength);
+        ret = false;
     }
     return ret;
 }
