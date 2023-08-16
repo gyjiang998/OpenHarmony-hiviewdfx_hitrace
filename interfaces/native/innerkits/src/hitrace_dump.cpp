@@ -86,7 +86,10 @@ enum ContentType : uint8_t {
     CONTENT_TYPE_EVENTS_FORMAT = 1,
     CONTENT_TYPE_CMDLINES  = 2,
     CONTENT_TYPE_TGIDS = 3,
-    CONTENT_TYPE_CPU_RAW = 4
+    CONTENT_TYPE_CPU_RAW = 4,
+    CONTENT_TYPE_HEADER_PAGE = 30,
+    CONTENT_TYPE_PRINTK_FORMATS = 31,
+    CONTENT_TYPE_KALLSYMS = 32
 };
 
 struct TraceFileContentHeader {
@@ -169,15 +172,34 @@ bool IsTraceMounted()
     return false;
 }
 
+int GetCpuProcessors()
+{
+    int processors = 0;
+    processors = sysconf(_SC_NPROCESSORS_ONLN);
+    return (processors == 0) ? 1 : processors;
+}
+
 // Arch is 64bit when reserved = 0; Arch is 32bit when reserved = 1.
 void GetArchWordSize(TraceFileHeader& header)
 {
     if (sizeof(void*) == sizeof(uint64_t)) {
-        header.reserved = 0;
+        header.reserved |= 0;
     } else if (sizeof(void*) == sizeof(uint32_t)) {
-        header.reserved = 1;
+        header.reserved |= 1;
     }
-    HiLog::Info(LABEL, "Kernel bit is %{public}d.", header.reserved);
+    HiLog::Debug(LABEL, "Kernel bit is %{public}d.", header.reserved);
+}
+
+void GetCpuNums(TraceFileHeader& header)
+{
+    const int maxCpuNums = 24;
+    int cpuNums = GetCpuProcessors();
+    if (cpuNums > maxCpuNums || cpuNums <= 0) {
+        HiLog::Error(LABEL, "error: cpu_number is %{public}d.", cpuNums);
+        return;
+    }
+    header.reserved |= (cpuNums << 1);
+    HiLog::Debug(LABEL, "reserved info is %{public}d.", header.reserved);
 }
 
 cJSON* ParseJsonFromFile(const std::string& filePath)
@@ -562,13 +584,6 @@ bool SetTraceSetting(const TraceParams &traceParams, const std::map<std::string,
     return true;
 }
 
-int GetCpuProcessors()
-{
-    int processors = 0;
-    processors = sysconf(_SC_NPROCESSORS_ONLN);
-    return (processors == 0) ? 1 : processors;
-}
-
 size_t GetFileSize(const std::string &fileName)
 {
     if (fileName.empty()) {
@@ -716,6 +731,24 @@ bool WriteTgids(int outFd)
     return WriteFile(CONTENT_TYPE_TGIDS, tgidsPath, outFd);
 }
 
+bool WriteHeaderPage(int outFd)
+{
+    std::string headerPagePath = g_traceRootPath + "events/header_page";
+    return WriteFile(CONTENT_TYPE_HEADER_PAGE, headerPagePath, outFd);
+}
+
+bool WritePrintkFormats(int outFd)
+{
+    std::string printkFormatPath = g_traceRootPath + "printk_formats";
+    return WriteFile(CONTENT_TYPE_PRINTK_FORMATS, printkFormatPath, outFd);
+}
+
+bool WriteKallsyms(int outFd)
+{
+    std::string kallsymsPath = "/proc/kallsyms";
+    return WriteFile(CONTENT_TYPE_KALLSYMS, kallsymsPath, outFd);
+}
+
 bool DumpTraceLoop(const std::string &outputFileName, bool isLimited)
 {
     const int sleepTime = 1;
@@ -727,8 +760,14 @@ bool DumpTraceLoop(const std::string &outputFileName, bool isLimited)
     }
     struct TraceFileHeader header;
     GetArchWordSize(header);
+    GetCpuNums(header);
     write(outFd, reinterpret_cast<char*>(&header), sizeof(header));
     WriteEventsFormat(outFd);
+    WriteCmdlines(outFd);
+    WriteTgids(outFd);
+    WriteHeaderPage(outFd);
+    WritePrintkFormats(outFd);
+    WriteKallsyms(outFd);
     while (g_dumpFlag) {
         if (isLimited && GetFileSize(outPath) > fileSizeThreshold) {
             break;
@@ -736,8 +775,6 @@ bool DumpTraceLoop(const std::string &outputFileName, bool isLimited)
         sleep(sleepTime);
         WriteCpuRaw(outFd);
     }
-    WriteCmdlines(outFd);
-    WriteTgids(outFd);
     close(outFd);
     return true;
 }
@@ -807,10 +844,11 @@ bool ReadRawTrace(std::string &outputFileName)
     }
     struct TraceFileHeader header;
     GetArchWordSize(header);
+    GetCpuNums(header);
     write(outFd, reinterpret_cast<char*>(&header), sizeof(header));
-
-    if (WriteEventsFormat(outFd) && WriteCpuRaw(outFd) &&
-        WriteCmdlines(outFd) && WriteTgids(outFd)) {
+    
+    if (WriteEventsFormat(outFd) && WriteTgids(outFd) && WriteCmdlines(outFd) &&
+        WriteHeaderPage(outFd) && WritePrintkFormats(outFd) && WriteKallsyms(outFd) && WriteCpuRaw(outFd)) {
         close(outFd);
         return true;
     }
