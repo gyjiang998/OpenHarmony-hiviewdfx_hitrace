@@ -168,7 +168,8 @@ bool FindResult(string& str, const vector<string>& list)
     return false;
 }
 
-bool GetTraceResult(const char type, const string& traceName, const HiTraceId* hiTraceId, const int taskId, const vector<string>& list)
+bool GetTraceResult(const char type, const string& traceName, const HiTraceId* hiTraceId,
+                    const int taskId, const vector<string>& list)
 {
     if (list.empty()) {
         return false;
@@ -395,7 +396,6 @@ HWTEST_F(HitraceNDKTest, StartHiTraceIdTest_002, TestSize.Level0)
  */
 HWTEST_F(HitraceNDKTest, StartAsyncHiTraceIdTest_001, TestSize.Level0)
 {
-
     string traceName = "StartAsyncHiTraceIdTest001";
     int taskId = 123;
     ASSERT_TRUE(CleanTrace());
@@ -585,7 +585,6 @@ HWTEST_F(HitraceNDKTest, StartTrace_008, TestSize.Level1)
     EXPECT_FALSE(isStartSuc) << "Hitrace Can't find \"B|pid|" + traceName + "\" from trace.";
     isFinishSuc = GetTraceResult('E', traceName, nullptr, 0, list);
     EXPECT_FALSE(isFinishSuc) << "Hitrace Can't find \"E|pid|\" from trace.";
-
 }
 
 /**
