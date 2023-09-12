@@ -96,10 +96,22 @@ bool IsAppValid()
 uint64_t GetSysParamTags()
 {
     // Get the system parameters of KEY_TRACE_TAG.
-    uint64_t tags = OHOS::system::GetUintParameter<uint64_t>(KEY_TRACE_TAG, 0);
-    if (tags == 0) {
-        // HiLog::Error(LABEL, "GetUintParameter %s error.\n", KEY_TRACE_TAG.c_str());
-        return 0;
+    uint64_t tags = 0;
+    if (cachedHandle == nullptr) {
+        tags = OHOS::system::GetUintParameter<uint64_t>(KEY_TRACE_TAG, 0);
+        if (tags == 0) {
+            // HiLog::Error(LABEL, "GetUintParameter %s error .\n", KEY_TRACE_TAG.c_str());
+            return 0;
+        }
+        cachedHandle = CachedParameterCreate(KEY_TRACE_TAG.c_str(), NULL);
+    } else {
+        int changed = 0;
+        const char *paramValue = CachedParameterGetChanged(cachedHandle, &changed);
+        if (changed == 1) {
+            tags = strtoull(paramValue, nullptr, 0);
+        } else {
+            tags = g_tagsProperty;
+        }
     }
 
     IsAppValid();
@@ -459,4 +471,9 @@ HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ..
         return;
     }
     AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
+}
+
+bool isTagEnabled(uint64_t tag) {
+    uint64_t enabledUserTags = GetSysParamTags();
+    return ((tag & enabledUserTags) == tag);
 }
