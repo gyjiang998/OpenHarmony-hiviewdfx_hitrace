@@ -84,6 +84,7 @@ bool g_compress = false;
 
 string g_traceRootPath;
 
+const string g_hmTracePath = "hongmeng/";
 const unsigned int START_NONE = 0;
 const unsigned int START_NORMAL = 1;
 const unsigned int START_ASYNC = 2;
@@ -126,7 +127,7 @@ static bool IsWritableFile(const string& filename)
     return access((g_traceRootPath + filename).c_str(), W_OK) != -1;
 }
 
-static bool WriteStrToFile(const string& filename, const std::string& str)
+static bool WriteStrToFileInner(const string& filename, const std::string& str)
 {
     ofstream out;
     out.open(g_traceRootPath + filename, ios::out);
@@ -143,6 +144,14 @@ static bool WriteStrToFile(const string& filename, const std::string& str)
     out.flush();
     out.close();
     return true;
+}
+
+static bool WriteStrToFile(const string& filename, const std::string& str)
+{
+    if (IsWritableFile(g_hmTracePath + filename)) {
+        return WriteStrToFileInner(g_hmTracePath + filename, str);
+    }
+    return WriteStrToFileInner(filename, str);
 }
 
 static bool SetFtraceEnabled(const string& path, bool enabled)
@@ -169,10 +178,10 @@ static bool IsTagSupported(const string& name)
         if (path.size() == 0) {
             continue;
         }
-        if (IsWritableFile(path)) {
+        if (IsWritableFile(g_hmTracePath + path) || IsWritableFile(path)){
             g_kernelEnabledPaths.push_back(std::move(path));
             findPath = true;
-        } else if (IsFileExit(path)) {
+        } else if (IsFileExit(g_hmTracePath + path) || IsFileExit(path)){
             fprintf(stderr, "Warning: category \"%s\" requires root "
                 "privileges.\n", name.c_str());
         }
@@ -215,7 +224,7 @@ static string CanonicalizeSpecPath(const char* src)
     return res;
 }
 
-static string ReadFile(const string& filename)
+static string ReadFileInner(const string& filename)
 {
     string resolvedPath = CanonicalizeSpecPath((g_traceRootPath + filename).c_str());
     ifstream fin(resolvedPath.c_str());
@@ -227,6 +236,14 @@ static string ReadFile(const string& filename)
     string str((istreambuf_iterator<char>(fin)), istreambuf_iterator<char>());
     fin.close();
     return str;
+}
+
+static string ReadFile(const string& filename)
+{
+    if (IsFileExit(g_hmTracePath + filename)) {
+        return ReadFileInner(g_hmTracePath+filename);
+    }
+    return ReadFileInner(filename);
 }
 
 static bool SetBufferSize(int bufferSize)
@@ -300,7 +317,10 @@ static bool DisableAllFtraceEvents()
         }
         for (int i = 0; i < MAX_SYS_FILES; i++) {
             const string path = tag.SysFiles[i].path;
-            if ((path.size() > 0) && IsWritableFile(path)) {
+            if (path.size() == 0) {
+                continue;
+            }
+            if (IsWritableFile(g_hmTracePath+path) || IsWritableFile(path)) {
                 isTrue = isTrue && SetFtraceEnabled(path, false);
             }
         }
@@ -589,6 +609,9 @@ static bool TruncateFile(const string& path)
 
 static bool ClearTrace()
 {
+    if (IsFileExit(g_hmTracePath+TRACE_PATH)) {
+        return TruncateFile(g_hmTracePath + TRACE_PATH);
+    }
     return TruncateFile(TRACE_PATH);
 }
 
@@ -689,7 +712,12 @@ static void DumpCompressedTrace(int traceFd, int outFd)
 
 static void DumpTrace(int outFd, const string& path)
 {
-    string resolvedPath = CanonicalizeSpecPath((g_traceRootPath + path).c_str());
+    string resolvedPath;
+    if (IsFileExit(g_hmTracePath + path)){
+        resolvedPath = CanonicalizeSpecPath((g_traceRootPath + g_hmTracePath + path).c_str());
+    } else{
+        resolvedPath = CanonicalizeSpecPath((g_traceRootPath + path).c_str());
+    }
     int traceFd = open(resolvedPath.c_str(), O_RDWR);
     if (traceFd == -1) {
         fprintf(stderr, "error opening %s, errno: %d\n", path.c_str(), errno);
@@ -716,7 +744,12 @@ static bool MarkOthersClockSync()
 {
     constexpr unsigned int bufferSize = 128; // buffer size
     char buffer[bufferSize] = { 0 };
-    string resolvedPath = CanonicalizeSpecPath((g_traceRootPath + TRACE_MARKER_PATH).c_str());
+    string resolvedPath;
+    if (IsFileExit(g_hmTracePath + TRACE_MARKER_PATH)){
+        resolvedPath = CanonicalizeSpecPath((g_traceRootPath + g_hmTracePath + TRACE_MARKER_PATH).c_str());
+    } else{
+        resolvedPath = CanonicalizeSpecPath((g_traceRootPath + TRACE_MARKER_PATH).c_str());
+    }
     int fd = open(resolvedPath.c_str(), O_WRONLY);
     if (fd == -1) {
         fprintf(stderr, "Error: opening %s, errno: %d\n", TRACE_MARKER_PATH, errno);
