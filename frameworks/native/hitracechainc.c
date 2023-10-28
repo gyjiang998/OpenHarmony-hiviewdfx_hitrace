@@ -81,6 +81,18 @@ static inline HiTraceIdStructInner* GetThreadIdInner(void)
 HiTraceIdStruct HiTraceChainGetId(void)
 {
     HiTraceIdStructInner* pThreadId = GetThreadIdInner();
+    if (pThreadId == NULL) {
+        HILOG_ERROR(LOG_CORE, "HiTraceChainGetId error: thread id is null.");
+        HiTraceIdStruct id = {
+            .valid = HITRACE_ID_INVALID,
+            .ver = 0,
+            .chainId = 0,
+            .flags = 0,
+            .spanId = 0,
+            .parentSpanId = 0
+        };
+        return id;
+    }
     return pThreadId->id;
 }
 
@@ -91,6 +103,10 @@ void HiTraceChainSetId(const HiTraceIdStruct* pId)
     }
 
     HiTraceIdStructInner* pThreadId = GetThreadIdInner();
+    if (pThreadId == NULL) {
+        HILOG_ERROR(LOG_CORE, "HiTraceChainSetId error: thread id is null.");
+        return;
+    }
     pThreadId->id = *pId;
     return;
 }
@@ -98,6 +114,10 @@ void HiTraceChainSetId(const HiTraceIdStruct* pId)
 void HiTraceChainClearId(void)
 {
     HiTraceIdStructInner* pThreadId = GetThreadIdInner();
+    if (pThreadId == NULL) {
+        HILOG_ERROR(LOG_CORE, "HiTraceChainClearId error: thread id is null.");
+        return;
+    }
     HiTraceChainInitId(&(pThreadId->id));
     return;
 }
@@ -151,6 +171,10 @@ HiTraceIdStruct HiTraceChainBegin(const char* name, int flags)
     }
 
     HiTraceIdStructInner* pThreadId = GetThreadIdInner();
+    if (pThreadId == NULL) {
+        HILOG_ERROR(LOG_CORE, "HiTraceChainBegin error: thread id is null.");
+        return id;
+    }
     if (HiTraceChainIsValid(&(pThreadId->id))) {
         return id;
     }
@@ -178,7 +202,7 @@ void HiTraceChainEnd(const HiTraceIdStruct* pId)
     }
 
     HiTraceIdStructInner* pThreadId = GetThreadIdInner();
-    if (!HiTraceChainIsValid(&(pThreadId->id))) {
+    if ((pThreadId == NULL) || !HiTraceChainIsValid(&(pThreadId->id))) {
         HILOG_ERROR(LOG_CORE, "HiTraceEnd error: invalid thread id.");
         return;
     }
