@@ -503,7 +503,7 @@ static void DumpCompressedTrace(int traceFd, int outFd)
         }
         if (zs.avail_out == 0) {
             bytesWritten = TEMP_FAILURE_RETRY(write(outFd, out.get(), CHUNK_SIZE));
-            if (bytesWritten < static_cast<ssize_t>CHUNK_SIZE) {
+            if (bytesWritten < static_cast<ssize_t>(CHUNK_SIZE)) {
                 ConsoleLog("error: writing deflated trace, errno " + std::to_string(errno));
                 break;
             }
