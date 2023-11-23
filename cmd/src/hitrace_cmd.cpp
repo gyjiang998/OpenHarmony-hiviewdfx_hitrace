@@ -686,6 +686,7 @@ static bool HandleRecordingShortText()
         ConsoleLog("capture done, start to read trace.");
     }
     DumpTrace();
+    g_traceCollector->Recover();
     return true;
 }
 
