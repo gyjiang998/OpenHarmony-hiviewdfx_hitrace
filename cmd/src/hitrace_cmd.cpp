@@ -43,7 +43,7 @@
 
 using namespace std;
 using namespace OHOS::HiviewDFX::HitraceOsal;
-
+//xxxxx
 namespace {
 
 struct TraceArgs {
@@ -57,7 +57,11 @@ struct TraceArgs {
     int duration = 0;
     bool isCompress = false;
 };
-
+//yyyyy
+//
+//
+//
+//
 enum RunningState {
     /* Initial value */
     STATE_NULL = 0,
