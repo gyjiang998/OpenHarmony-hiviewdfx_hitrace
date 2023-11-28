@@ -35,10 +35,7 @@ ohos_shared_library("libhitracechain") {
     install_enable = false
   }
 
-  innerapi_tags = [
-    "chipsetsdk_indirect",
-    "platformsdk",
-  ]
+  innerapi_tags = [ "platformsdk" ]
 
   version_script = "libhitracechain.map"
 
