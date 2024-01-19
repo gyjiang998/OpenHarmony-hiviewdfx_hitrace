@@ -90,7 +90,7 @@ struct alignas(ALIGNMENT_COEFFICIENT) TraceFileHeader {
     uint32_t reserved {0};
 };
 
-enum ContentType : uint8_t {
+enum ContentType : uint32_t {
     CONTENT_TYPE_DEFAULT = 0,
     CONTENT_TYPE_EVENTS_FORMAT = 1,
     CONTENT_TYPE_CMDLINES  = 2,
@@ -102,7 +102,7 @@ enum ContentType : uint8_t {
 };
 
 struct alignas(ALIGNMENT_COEFFICIENT) TraceFileContentHeader {
-    uint8_t type = CONTENT_TYPE_DEFAULT;
+    uint32_t type = CONTENT_TYPE_DEFAULT;
     uint32_t length = 0;
 };
 
@@ -476,7 +476,7 @@ bool CheckPage(uint8_t contentType, uint8_t *page)
     return true;
 }
 
-bool WriteFile(uint8_t contentType, const std::string &src, int outFd)
+bool WriteFile(uint32_t contentType, const std::string &src, int outFd)
 {
     std::string srcPath = CanonicalizeSpecPath(src.c_str());
     int srcFd = open(srcPath.c_str(), O_RDONLY | O_NONBLOCK);
@@ -658,20 +658,18 @@ bool WriteKallsyms(int outFd)
 
 bool HmWriteCpuRawInner(int outFd)
 {
-    uint8_t type = CONTENT_TYPE_CPU_RAW;
     std::string src = g_traceRootPath + "hongmeng/trace_pipe_raw";
 
-    return WriteFile(type, src, outFd);
+    return WriteFile(CONTENT_TYPE_CPU_RAW, src, outFd);
 }
 
 bool WriteCpuRawInner(int outFd)
 {
     int cpuNums = GetCpuProcessors();
     int ret = true;
-    uint8_t type = CONTENT_TYPE_CPU_RAW;
     for (int i = 0; i < cpuNums; i++) {
         std::string src = g_traceRootPath + "per_cpu/cpu" + std::to_string(i) + "/trace_pipe_raw";
-        if (!WriteFile(static_cast<uint8_t>(type + i), src, outFd)) {
+        if (!WriteFile(CONTENT_TYPE_CPU_RAW + i, src, outFd)) {
             ret = false;
             break;
         }
