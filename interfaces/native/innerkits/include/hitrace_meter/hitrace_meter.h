@@ -16,10 +16,14 @@
 #ifndef INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
 #define INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
 
-#include <string>
+#include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
+#include <string>
 extern "C" {
+#else
+#define constexpr static const
 #endif
 
 constexpr uint64_t HITRACE_TAG_NEVER = 0; // This tag is never enabled.
@@ -112,8 +116,10 @@ void SetTraceDisabled(bool disable);
 /**
  * Track the beginning of a context.
  */
+#ifdef __cplusplus
 void StartTrace(uint64_t label, const std::string& value, float limit = -1);
 void StartTraceDebug(bool isDebug, uint64_t label, const std::string& value, float limit = -1);
+#endif
 void StartTraceArgs(uint64_t label, const char *fmt, ...);
 void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...);
 void StartTraceWrapper(uint64_t label, const char *value);
@@ -127,8 +133,10 @@ void FinishTraceDebug(bool isDebug, uint64_t label);
 /**
  * Track the beginning of an asynchronous event.
  */
+#ifdef __cplusplus
 void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
 void StartAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
+#endif
 void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
 void StartAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
@@ -136,8 +144,10 @@ void StartAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
 /**
  * Track the end of an asynchronous event.
  */
+#ifdef __cplusplus
 void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId);
 void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId);
+#endif
 void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
 void FinishAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
@@ -145,17 +155,22 @@ void FinishAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
 /**
  * Track the middle of a context. Match the previous function of StartTrace before it.
  */
+#ifdef __cplusplus
 void MiddleTrace(uint64_t label, const std::string& beforeValue, const std::string& afterValue);
 void MiddleTraceDebug(bool isDebug, uint64_t label, const std::string& beforeValue, const std::string& afterValue);
+#endif
 
 /**
  * Track the 64-bit integer counter value.
  */
+#ifdef __cplusplus
 void CountTrace(uint64_t label, const std::string& name, int64_t count);
 void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count);
+#endif
 void CountTraceWrapper(uint64_t label, const char *name, int64_t count);
 bool IsTagEnabled(uint64_t tag);
 
+#ifdef __cplusplus
 class HitraceScoped {
 public:
     inline HitraceScoped(uint64_t tag, const std::string &value) : mTag(tag)
@@ -182,7 +197,6 @@ public:
 private:
     uint64_t mTag;
 };
-#ifdef __cplusplus
 }
 #endif
 #endif // INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
