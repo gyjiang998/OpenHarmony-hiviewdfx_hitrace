@@ -16,73 +16,80 @@
 #ifndef INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
 #define INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
 
-#include <string>
+#include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
+#include <string>
 extern "C" {
+#define CONSTEXPR constexpr
+#else
+#define CONSTEXPR static const
 #endif
 
-constexpr uint64_t HITRACE_TAG_NEVER = 0; // This tag is never enabled.
-constexpr uint64_t HITRACE_TAG_ALWAYS = (1ULL << 0); // This tag is always enabled.
-constexpr uint64_t HITRACE_TAG_SECURITY = (1ULL << 7); // Security subsystem tag.
-constexpr uint64_t HITRACE_TAG_ANIMATION = (1ULL << 9); // Animation tag.
-constexpr uint64_t HITRACE_TAG_PUSH = (1ULL << 10); // Push subsystem tag.
-constexpr uint64_t HITRACE_TAG_VIRSE = (1ULL << 11); // virtualization service.
-constexpr uint64_t HITRACE_TAG_MUSL = (1ULL << 12); // musl module.
-constexpr uint64_t HITRACE_TAG_FFRT = (1ULL << 13); // ffrt tasks.
-constexpr uint64_t HITRACE_TAG_CLOUD = (1ULL << 14); // Cloud subsystem tag.
-constexpr uint64_t HITRACE_TAG_DEV_AUTH = (1ULL << 15); // Device auth module tag.
-constexpr uint64_t HITRACE_TAG_COMMONLIBRARY = (1ULL << 16); // Commonlibrary subsystem tag.
-constexpr uint64_t HITRACE_TAG_HDCD = (1ULL << 17); // HDCD tag.
-constexpr uint64_t HITRACE_TAG_HDF = (1ULL << 18); // HDF subsystem tag.
-constexpr uint64_t HITRACE_TAG_USB = (1ULL << 19); // USB subsystem tag.
-constexpr uint64_t HITRACE_TAG_INTERCONNECTION = (1ULL << 20); // Interconnection subsystem tag.
-constexpr uint64_t HITRACE_TAG_DLP_CREDENTIAL = (1ULL << 21); // This tag is dlp credential service.
-constexpr uint64_t HITRACE_TAG_ACCESS_CONTROL = (1ULL << 22); // This tag is access control tag.
-constexpr uint64_t HITRACE_TAG_NET = (1ULL << 23); // Net tag.
-constexpr uint64_t HITRACE_TAG_NWEB = (1ULL << 24); // NWeb tag.
-constexpr uint64_t HITRACE_TAG_HUKS = (1ULL << 25); // This tag is huks.
-constexpr uint64_t HITRACE_TAG_USERIAM = (1ULL << 26); // This tag is useriam.
-constexpr uint64_t HITRACE_TAG_DISTRIBUTED_AUDIO = (1ULL << 27); // Distributed audio tag.
-constexpr uint64_t HITRACE_TAG_DLSM = (1ULL << 28); // device security level tag.
-constexpr uint64_t HITRACE_TAG_FILEMANAGEMENT = (1ULL << 29); // filemanagement tag.
-constexpr uint64_t HITRACE_TAG_OHOS = (1ULL << 30); // OHOS generic tag.
-constexpr uint64_t HITRACE_TAG_ABILITY_MANAGER = (1ULL << 31); // Ability Manager tag.
-constexpr uint64_t HITRACE_TAG_ZCAMERA = (1ULL << 32); // Camera module tag.
-constexpr uint64_t HITRACE_TAG_ZMEDIA = (1ULL << 33); // Media module tag.
-constexpr uint64_t HITRACE_TAG_ZIMAGE = (1ULL << 34); // Image module tag.
-constexpr uint64_t HITRACE_TAG_ZAUDIO = (1ULL << 35); // Audio module tag.
-constexpr uint64_t HITRACE_TAG_DISTRIBUTEDDATA = (1ULL << 36); // Distributeddata manager module tag.
-constexpr uint64_t HITRACE_TAG_MDFS = (1ULL << 37); // Mobile distributed file system tag.
-constexpr uint64_t HITRACE_TAG_GRAPHIC_AGP = (1ULL << 38); // Graphic module tag.
-constexpr uint64_t HITRACE_TAG_ACE = (1ULL << 39); // ACE development framework tag.
-constexpr uint64_t HITRACE_TAG_NOTIFICATION = (1ULL << 40); // Notification module tag.
-constexpr uint64_t HITRACE_TAG_MISC = (1ULL << 41); // Notification module tag.
-constexpr uint64_t HITRACE_TAG_MULTIMODALINPUT = (1ULL << 42); // Multi modal module tag.
-constexpr uint64_t HITRACE_TAG_SENSORS = (1ULL << 43); // Sensors mudule tag.
-constexpr uint64_t HITRACE_TAG_MSDP = (1ULL << 44); // Multimodal Sensor Data Platform module tag.
-constexpr uint64_t HITRACE_TAG_DSOFTBUS = (1ULL << 45); // Distributed Softbus tag.
-constexpr uint64_t HITRACE_TAG_RPC = (1ULL << 46); // RPC and IPC tag.
-constexpr uint64_t HITRACE_TAG_ARK = (1ULL << 47); // ARK tag.
-constexpr uint64_t HITRACE_TAG_WINDOW_MANAGER = (1ULL << 48); // window manager tag.
-constexpr uint64_t HITRACE_TAG_ACCOUNT_MANAGER = (1ULL << 49); // account manager tag.
-constexpr uint64_t HITRACE_TAG_DISTRIBUTED_SCREEN = (1ULL << 50); // Distributed screen tag.
-constexpr uint64_t HITRACE_TAG_DISTRIBUTED_CAMERA = (1ULL << 51); // Distributed camera tag.
-constexpr uint64_t HITRACE_TAG_DISTRIBUTED_HARDWARE_FWK = (1ULL << 52); // Distributed hardware fwk tag.
-constexpr uint64_t HITRACE_TAG_GLOBAL_RESMGR = (1ULL << 53); // Global resource manager tag.
-constexpr uint64_t HITRACE_TAG_DEVICE_MANAGER = (1ULL << 54); // Distributed hardware devicemanager tag.
-constexpr uint64_t HITRACE_TAG_SAMGR = (1ULL << 55); // SA tag.
-constexpr uint64_t HITRACE_TAG_POWER = (1ULL << 56); // power manager tag.
-constexpr uint64_t HITRACE_TAG_DISTRIBUTED_SCHEDULE = (1ULL << 57); // Distributed schedule tag.
-constexpr uint64_t HITRACE_TAG_DEVICE_PROFILE = (1ULL << 58); // device profile tag.
-constexpr uint64_t HITRACE_TAG_DISTRIBUTED_INPUT = (1ULL << 59); // Distributed input tag.
-constexpr uint64_t HITRACE_TAG_BLUETOOTH = (1ULL << 60); // bluetooth tag.
-constexpr uint64_t HITRACE_TAG_ACCESSIBILITY_MANAGER = (1ULL << 61); // accessibility manager tag.
-constexpr uint64_t HITRACE_TAG_APP = (1ULL << 62); // App tag.
+CONSTEXPR uint64_t HITRACE_TAG_NEVER = 0; // This tag is never enabled.
+CONSTEXPR uint64_t HITRACE_TAG_ALWAYS = (1ULL << 0); // This tag is always enabled.
+CONSTEXPR uint64_t HITRACE_TAG_SECURITY = (1ULL << 7); // Security subsystem tag.
+CONSTEXPR uint64_t HITRACE_TAG_ANIMATION = (1ULL << 9); // Animation tag.
+CONSTEXPR uint64_t HITRACE_TAG_PUSH = (1ULL << 10); // Push subsystem tag.
+CONSTEXPR uint64_t HITRACE_TAG_VIRSE = (1ULL << 11); // virtualization service.
+CONSTEXPR uint64_t HITRACE_TAG_MUSL = (1ULL << 12); // musl module.
+CONSTEXPR uint64_t HITRACE_TAG_FFRT = (1ULL << 13); // ffrt tasks.
+CONSTEXPR uint64_t HITRACE_TAG_CLOUD = (1ULL << 14); // Cloud subsystem tag.
+CONSTEXPR uint64_t HITRACE_TAG_DEV_AUTH = (1ULL << 15); // Device auth module tag.
+CONSTEXPR uint64_t HITRACE_TAG_COMMONLIBRARY = (1ULL << 16); // Commonlibrary subsystem tag.
+CONSTEXPR uint64_t HITRACE_TAG_HDCD = (1ULL << 17); // HDCD tag.
+CONSTEXPR uint64_t HITRACE_TAG_HDF = (1ULL << 18); // HDF subsystem tag.
+CONSTEXPR uint64_t HITRACE_TAG_USB = (1ULL << 19); // USB subsystem tag.
+CONSTEXPR uint64_t HITRACE_TAG_INTERCONNECTION = (1ULL << 20); // Interconnection subsystem tag.
+CONSTEXPR uint64_t HITRACE_TAG_DLP_CREDENTIAL = (1ULL << 21); // This tag is dlp credential service.
+CONSTEXPR uint64_t HITRACE_TAG_ACCESS_CONTROL = (1ULL << 22); // This tag is access control tag.
+CONSTEXPR uint64_t HITRACE_TAG_NET = (1ULL << 23); // Net tag.
+CONSTEXPR uint64_t HITRACE_TAG_NWEB = (1ULL << 24); // NWeb tag.
+CONSTEXPR uint64_t HITRACE_TAG_HUKS = (1ULL << 25); // This tag is huks.
+CONSTEXPR uint64_t HITRACE_TAG_USERIAM = (1ULL << 26); // This tag is useriam.
+CONSTEXPR uint64_t HITRACE_TAG_DISTRIBUTED_AUDIO = (1ULL << 27); // Distributed audio tag.
+CONSTEXPR uint64_t HITRACE_TAG_DLSM = (1ULL << 28); // device security level tag.
+CONSTEXPR uint64_t HITRACE_TAG_FILEMANAGEMENT = (1ULL << 29); // filemanagement tag.
+CONSTEXPR uint64_t HITRACE_TAG_OHOS = (1ULL << 30); // OHOS generic tag.
+CONSTEXPR uint64_t HITRACE_TAG_ABILITY_MANAGER = (1ULL << 31); // Ability Manager tag.
+CONSTEXPR uint64_t HITRACE_TAG_ZCAMERA = (1ULL << 32); // Camera module tag.
+CONSTEXPR uint64_t HITRACE_TAG_ZMEDIA = (1ULL << 33); // Media module tag.
+CONSTEXPR uint64_t HITRACE_TAG_ZIMAGE = (1ULL << 34); // Image module tag.
+CONSTEXPR uint64_t HITRACE_TAG_ZAUDIO = (1ULL << 35); // Audio module tag.
+CONSTEXPR uint64_t HITRACE_TAG_DISTRIBUTEDDATA = (1ULL << 36); // Distributeddata manager module tag.
+CONSTEXPR uint64_t HITRACE_TAG_MDFS = (1ULL << 37); // Mobile distributed file system tag.
+CONSTEXPR uint64_t HITRACE_TAG_GRAPHIC_AGP = (1ULL << 38); // Graphic module tag.
+CONSTEXPR uint64_t HITRACE_TAG_ACE = (1ULL << 39); // ACE development framework tag.
+CONSTEXPR uint64_t HITRACE_TAG_NOTIFICATION = (1ULL << 40); // Notification module tag.
+CONSTEXPR uint64_t HITRACE_TAG_MISC = (1ULL << 41); // Notification module tag.
+CONSTEXPR uint64_t HITRACE_TAG_MULTIMODALINPUT = (1ULL << 42); // Multi modal module tag.
+CONSTEXPR uint64_t HITRACE_TAG_SENSORS = (1ULL << 43); // Sensors mudule tag.
+CONSTEXPR uint64_t HITRACE_TAG_MSDP = (1ULL << 44); // Multimodal Sensor Data Platform module tag.
+CONSTEXPR uint64_t HITRACE_TAG_DSOFTBUS = (1ULL << 45); // Distributed Softbus tag.
+CONSTEXPR uint64_t HITRACE_TAG_RPC = (1ULL << 46); // RPC and IPC tag.
+CONSTEXPR uint64_t HITRACE_TAG_ARK = (1ULL << 47); // ARK tag.
+CONSTEXPR uint64_t HITRACE_TAG_WINDOW_MANAGER = (1ULL << 48); // window manager tag.
+CONSTEXPR uint64_t HITRACE_TAG_ACCOUNT_MANAGER = (1ULL << 49); // account manager tag.
+CONSTEXPR uint64_t HITRACE_TAG_DISTRIBUTED_SCREEN = (1ULL << 50); // Distributed screen tag.
+CONSTEXPR uint64_t HITRACE_TAG_DISTRIBUTED_CAMERA = (1ULL << 51); // Distributed camera tag.
+CONSTEXPR uint64_t HITRACE_TAG_DISTRIBUTED_HARDWARE_FWK = (1ULL << 52); // Distributed hardware fwk tag.
+CONSTEXPR uint64_t HITRACE_TAG_GLOBAL_RESMGR = (1ULL << 53); // Global resource manager tag.
+CONSTEXPR uint64_t HITRACE_TAG_DEVICE_MANAGER = (1ULL << 54); // Distributed hardware devicemanager tag.
+CONSTEXPR uint64_t HITRACE_TAG_SAMGR = (1ULL << 55); // SA tag.
+CONSTEXPR uint64_t HITRACE_TAG_POWER = (1ULL << 56); // power manager tag.
+CONSTEXPR uint64_t HITRACE_TAG_DISTRIBUTED_SCHEDULE = (1ULL << 57); // Distributed schedule tag.
+CONSTEXPR uint64_t HITRACE_TAG_DEVICE_PROFILE = (1ULL << 58); // device profile tag.
+CONSTEXPR uint64_t HITRACE_TAG_DISTRIBUTED_INPUT = (1ULL << 59); // Distributed input tag.
+CONSTEXPR uint64_t HITRACE_TAG_BLUETOOTH = (1ULL << 60); // bluetooth tag.
+CONSTEXPR uint64_t HITRACE_TAG_ACCESSIBILITY_MANAGER = (1ULL << 61); // accessibility manager tag.
+CONSTEXPR uint64_t HITRACE_TAG_APP = (1ULL << 62); // App tag.
 
-constexpr uint64_t HITRACE_TAG_LAST = HITRACE_TAG_APP;
-constexpr uint64_t HITRACE_TAG_NOT_READY = (1ULL << 63); // Reserved for initialization.
-constexpr uint64_t HITRACE_TAG_VALID_MASK = ((HITRACE_TAG_LAST - 1) | HITRACE_TAG_LAST);
+CONSTEXPR uint64_t HITRACE_TAG_LAST = HITRACE_TAG_APP;
+CONSTEXPR uint64_t HITRACE_TAG_NOT_READY = (1ULL << 63); // Reserved for initialization.
+CONSTEXPR uint64_t HITRACE_TAG_VALID_MASK = ((HITRACE_TAG_LAST - 1) | HITRACE_TAG_LAST);
+
+#undef CONSTEXPR
 
 #ifndef HITRACE_TAG
 #define HITRACE_TAG HITRACE_TAG_NEVER
@@ -112,8 +119,10 @@ void SetTraceDisabled(bool disable);
 /**
  * Track the beginning of a context.
  */
+#ifdef __cplusplus
 void StartTrace(uint64_t label, const std::string& value, float limit = -1);
 void StartTraceDebug(bool isDebug, uint64_t label, const std::string& value, float limit = -1);
+#endif
 void StartTraceArgs(uint64_t label, const char *fmt, ...);
 void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...);
 void StartTraceWrapper(uint64_t label, const char *value);
@@ -127,8 +136,10 @@ void FinishTraceDebug(bool isDebug, uint64_t label);
 /**
  * Track the beginning of an asynchronous event.
  */
+#ifdef __cplusplus
 void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
 void StartAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
+#endif
 void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
 void StartAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
@@ -136,8 +147,10 @@ void StartAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
 /**
  * Track the end of an asynchronous event.
  */
+#ifdef __cplusplus
 void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId);
 void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId);
+#endif
 void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
 void FinishAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
@@ -145,17 +158,22 @@ void FinishAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
 /**
  * Track the middle of a context. Match the previous function of StartTrace before it.
  */
+#ifdef __cplusplus
 void MiddleTrace(uint64_t label, const std::string& beforeValue, const std::string& afterValue);
 void MiddleTraceDebug(bool isDebug, uint64_t label, const std::string& beforeValue, const std::string& afterValue);
+#endif
 
 /**
  * Track the 64-bit integer counter value.
  */
+#ifdef __cplusplus
 void CountTrace(uint64_t label, const std::string& name, int64_t count);
 void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count);
+#endif
 void CountTraceWrapper(uint64_t label, const char *name, int64_t count);
 bool IsTagEnabled(uint64_t tag);
 
+#ifdef __cplusplus
 class HitraceScoped {
 public:
     inline HitraceScoped(uint64_t tag, const std::string &value) : mTag(tag)
@@ -182,7 +200,6 @@ public:
 private:
     uint64_t mTag;
 };
-#ifdef __cplusplus
 }
 #endif
 #endif // INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
