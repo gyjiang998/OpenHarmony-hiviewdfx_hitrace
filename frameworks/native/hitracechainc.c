@@ -29,6 +29,7 @@
 #undef LOG_TAG
 static const unsigned int LOG_DOMAIN = 0xD002D03;
 static const char* LOG_TAG = "HiTraceC";
+#define HITRACE_TAG_OHOS (1ULL << 30)
 
 typedef struct HiTraceChainIdStruct {
     union {
@@ -268,7 +269,7 @@ void HiTraceChainTracepointInner(HiTraceCommunicationMode mode, HiTraceTracepoin
         return;
     }
 
-    char buff[tpBufferSize] = {0};
+    char buff[tpBufferSize];
     if (type == HITRACE_TP_CS || type == HITRACE_TP_CR) {
         buff[0] = 'C';
     }

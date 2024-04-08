@@ -562,7 +562,7 @@ void WriteAppTrace(MarkerType type, const std::string& name, const int64_t value
 }
 
 void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const int64_t value,
-    const HiTraceIdStruct* hiTraceIdStruct == nullptr)
+    const HiTraceIdStruct* hiTraceIdStruct = nullptr)
 {
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
