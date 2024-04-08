@@ -28,6 +28,7 @@
         "OHOS::HiviewDFX::HiTraceId::SetFlags(int)";
         "OHOS::HiviewDFX::HiTraceChain::SaveAndSet(OHOS::HiviewDFX::HiTraceId const&)";
         "OHOS::HiviewDFX::HiTraceChain::Restore(OHOS::HiviewDFX::HiTraceId const&)";
+        "OHOS::HiviewDFX::HiTraceId::HiTraceId(HiTraceIdStruct const&)";
     };
   extern "C" {
         "HiTraceChainTracepointInner";
