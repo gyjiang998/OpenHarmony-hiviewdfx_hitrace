@@ -20,7 +20,7 @@ ohos_shared_library("hitrace_ndk") {
   ]
 
   sources = [
-    "../interfaces/native/innerkits/src/hitrace_meter_c.c",
+    "../../interfaces/native/innerkits/src/hitrace_meter_c.c",
     "../native/hitracechainc.c",
     "hitrace_chain_ndk.c",
     "hitrace_meter_ndk.c",
