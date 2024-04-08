@@ -60,7 +60,7 @@ void OH_HiTrace_Tracepoint(HiTrace_Communication_Mode mode, HiTrace_Tracepoint_T
 {
     va_list args;
     va_start(args, fmt);
-    HiTraceChainTracepointInner(mode, type, id, args);
+    HiTraceChainTracepointEx(mode, type, id, fmt, args);
     va_end(args);
 }
 
@@ -86,7 +86,7 @@ bool OH_HiTrace_IsFlagEnabled(const HiTraceId* id, HiTrace_Flag flag)
 
 void OH_HiTrace_EnableFlag(const HiTraceId* id, HiTrace_Flag flag)
 {
-    HiTraceChainEnableFlag(id, flag);
+    HiTraceChainEnableFlag((HiTraceId*)id, flag);
 }
 
 int OH_HiTrace_GetFlags(const HiTraceId* id)

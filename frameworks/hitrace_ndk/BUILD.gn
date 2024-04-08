@@ -15,7 +15,7 @@ import("//build/ohos.gni")
 
 ohos_shared_library("hitrace_ndk") {
   include_dirs = [
-    "../include/",
+    "../include",
     "../../interfaces/native/innerkits/include",
   ]
 
