@@ -41,6 +41,7 @@
         "HiTraceChainTracepoint";
         "HiTraceChainSaveAndSetId";
         "HiTraceChainRestoreId";
+        "HiTraceFinishTrace";
   };
   local:
     *;

@@ -24,12 +24,12 @@
 #include "hilog_trace.h"
 #include "hitracechain_inner.h"
 #include "hitrace_meter_wrapper.h"
+#include "hitrace_meter_c.h"
 
 #undef LOG_DOMAIN
 #undef LOG_TAG
 static const unsigned int LOG_DOMAIN = 0xD002D03;
 static const char* LOG_TAG = "HiTraceC";
-#define HITRACE_TAG_OHOS (1ULL << 30)
 
 typedef struct HiTraceChainIdStruct {
     union {
@@ -293,7 +293,7 @@ void HiTraceChainTracepointInner(HiTraceCommunicationMode mode, HiTraceTracepoin
     }
 
     if (type == HITRACE_TP_CR || type == HITRACE_TP_SS) {
-        FinishTraceCwrapper(HITRACE_TAG_OHOS);
+        HiTraceFinishTrace(HITRACE_TAG_OHOS);
     }
 
     if (!HiTraceChainIsFlagEnabled(pId, HITRACE_FLAG_TP_INFO) &&

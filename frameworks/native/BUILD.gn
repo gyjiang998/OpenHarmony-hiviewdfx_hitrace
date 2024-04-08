@@ -23,6 +23,7 @@ ohos_source_set("hitracechain_source") {
 
   sources = [
     "//base/hiviewdfx/hitrace/interfaces/native/innerkits/src/hitrace_meter.cpp",
+    "//base/hiviewdfx/hitrace/interfaces/native/innerkits/src/hitrace_meter_c.c",
     "//base/hiviewdfx/hitrace/interfaces/native/innerkits/src/hitrace_meter_wrapper.cpp",
     "hitracechain.cpp",
     "hitracechainc.c",
