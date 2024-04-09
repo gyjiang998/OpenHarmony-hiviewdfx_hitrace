@@ -60,7 +60,7 @@ void OH_HiTrace_Tracepoint(HiTrace_Communication_Mode mode, HiTrace_Tracepoint_T
 {
     va_list args;
     va_start(args, fmt);
-    HiTraceChainTracepointEx(mode, type, id, fmt, args);
+    HiTraceChainTracepointExWithArgs(mode, type, id, fmt, args);
     va_end(args);
 }
 
