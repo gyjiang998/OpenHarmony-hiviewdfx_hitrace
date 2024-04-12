@@ -618,7 +618,7 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
 }
 }; // namespace
 
-void UpdateTraceLabel()
+void UpdateTraceLabel(void)
 {
     if (!g_isHitraceMeterInit) {
         return;
