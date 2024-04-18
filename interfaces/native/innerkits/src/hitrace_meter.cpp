@@ -392,7 +392,7 @@ bool WriteTraceToFile(char* buf, const int len)
 
 char* GetTraceBuffer(int size)
 {
-    if (g_writeOffset + size > DEFAULT_CACHE_SIZE) {
+    if (g_writeOffset + size > DEFAULT_CACHE_SIZE && g_writeOffset + size < MAX_FILE_SIZE) {
         // The remaining space is insufficient to cache the data. Write the data to the file.
         if (!WriteTraceToFile(g_traceBuffer.get(), g_writeOffset)) {
             return nullptr;
@@ -619,7 +619,7 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
 }
 }; // namespace
 
-void UpdateTraceLabel()
+void UpdateTraceLabel(void)
 {
     if (!g_isHitraceMeterInit) {
         return;
