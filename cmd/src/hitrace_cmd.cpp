@@ -449,6 +449,10 @@ static bool ParseOpt(int opt, char** argv, int optIndex)
 
 static bool AddTagItems(int argc, char** argv)
 {
+    if (argc > 256) { // 256: max args size
+        printf("error: too many args.\n");
+        return false;
+    }
     for (int i = optind; i < argc; i++) {
         std::string tag = std::string(argv[i]);
         if (g_allTags.find(tag) == g_allTags.end()) {
