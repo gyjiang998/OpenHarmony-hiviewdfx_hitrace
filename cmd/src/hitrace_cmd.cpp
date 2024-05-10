@@ -888,10 +888,6 @@ int main(int argc, char **argv)
         return -1;
     }
 
-    if (access((g_traceRootPath + "hongmeng/").c_str(), F_OK) != -1) {
-        g_traceHmDir = "hongmeng/";
-    }
-
     if (!InitAllSupportTags()) {
         return -1;
     }
