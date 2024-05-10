@@ -86,9 +86,6 @@ void  HitraceNDKTest::SetUpTestCase()
     } else {
         HILOG_ERROR(LOG_CORE, "Error: Finding trace folder failed");
     }
-    if (access((g_traceRootPath + "hongmeng/").c_str(), F_OK) != -1) {
-        g_traceHmDir = "hongmeng/";
-    }
     CleanFtrace();
 }
 
@@ -231,11 +228,7 @@ static bool WriteStrToFileInner(const string& fileName, const string& str)
 static bool WriteStringToFile(const std::string& filename, const std::string& str)
 {
     bool ret = false;
-    if (access((g_traceRootPath + "hongmeng/" + filename).c_str(), W_OK) == 0) {
-        if (WriteStrToFileInner(g_traceRootPath + "hongmeng/" + filename, str)) {
-            ret = true;
-        }
-    }
+
     if (access((g_traceRootPath + filename).c_str(), W_OK) == 0) {
         if (WriteStrToFileInner(g_traceRootPath + filename, str)) {
             ret = true;
