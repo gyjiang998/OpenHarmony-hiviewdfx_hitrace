@@ -902,6 +902,7 @@ void ProcessDumpTask()
     prctl(PR_SET_NAME, threadName.c_str());
     HILOG_INFO(LOG_CORE, "ProcessDumpTask: trace dump thread start.");
     ClearSavedEventsFormat();
+    ClearOldTraceFile();
     if (g_currentTraceParams.fileSize.empty()) {
         std::string outputFileName = g_currentTraceParams.outputFile.empty() ?
                                      GenerateName(false) : g_currentTraceParams.outputFile;
@@ -913,7 +914,6 @@ void ProcessDumpTask()
     }
     
     while (g_dumpFlag) {
-        ClearOldTraceFile();
         // Generate file name
         std::string outputFileName = GenerateName(false);
         if (DumpTraceLoop(outputFileName, true)) {
