@@ -147,11 +147,7 @@ TraceParams g_currentTraceParams = {};
 
 std::string GetFilePath(const std::string &fileName)
 {
-    if (access((g_traceRootPath + "hongmeng/" + fileName).c_str(), F_OK) == 0) {
-        return g_traceRootPath + "hongmeng/" + fileName;
-    } else {
-        return g_traceRootPath + fileName;
-    }
+    return g_traceRootPath + fileName;
 }
 
 std::vector<std::string> Split(const std::string &str, char delimiter)
@@ -262,11 +258,7 @@ bool WriteStrToFileInner(const std::string& filename, const std::string& str)
 bool WriteStrToFile(const std::string& filename, const std::string& str)
 {
     bool ret = false;
-    if (access((g_traceRootPath + "hongmeng/" + filename).c_str(), W_OK) == 0) {
-        if (WriteStrToFileInner(g_traceRootPath + "hongmeng/" + filename, str)) {
-            ret = true;
-        }
-    }
+
     if (access((g_traceRootPath + filename).c_str(), W_OK) == 0) {
         if (WriteStrToFileInner(g_traceRootPath + filename, str)) {
             ret = true;
@@ -692,11 +684,7 @@ bool WriteEventsFormat(int outFd, const std::string &outputFile)
         "events/tracing_mark_write/tracing_mark_write/format",
     };
     for (size_t i = 0; i < priorityTracingCategory.size(); i++) {
-        std::string srcPath = g_traceRootPath + "hongmeng/" + priorityTracingCategory[i];
-        if (access(srcPath.c_str(), R_OK) != -1) {
-            WriteEventFile(srcPath, fd);
-        }
-        srcPath = g_traceRootPath + priorityTracingCategory[i];
+        std::string srcPath = g_traceRootPath + priorityTracingCategory[i];
         if (access(srcPath.c_str(), R_OK) != -1) {
             WriteEventFile(srcPath, fd);
         }
@@ -737,7 +725,7 @@ bool WriteKallsyms(int outFd)
 bool HmWriteCpuRawInner(int outFd, const std::string &outputFile)
 {
     uint8_t type = CONTENT_TYPE_CPU_RAW;
-    std::string src = g_traceRootPath + "hongmeng/trace_pipe_raw";
+    std::string src = g_traceRootPath;
 
     return WriteFile(type, src, outFd, outputFile);
 }
@@ -1368,10 +1356,6 @@ TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups)
         return TRACE_NOT_SUPPORTED;
     }
 
-    if (access((g_traceRootPath + "hongmeng/").c_str(), F_OK) != -1) {
-        g_traceHmDir = "hongmeng/";
-    }
-
     std::map<std::string, TagCategory> allTags;
     std::map<std::string, std::vector<std::string>> tagGroupTable;
     if (!ParseTagInfo(allTags, tagGroupTable)) {
@@ -1413,9 +1397,6 @@ TraceErrorCode OpenTrace(const std::string &args)
     if (!IsTraceMounted()) {
         HILOG_ERROR(LOG_CORE, "Hitrace OpenTrace: TRACE_NOT_SUPPORTED.");
         return TRACE_NOT_SUPPORTED;
-    }
-    if (access((g_traceRootPath + "hongmeng/").c_str(), F_OK) != -1) {
-        g_traceHmDir = "hongmeng/";
     }
 
     std::map<std::string, TagCategory> allTags;
