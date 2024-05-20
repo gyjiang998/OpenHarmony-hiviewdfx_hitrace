@@ -433,7 +433,7 @@ static bool ParseOpt(int opt, char** argv, int optIndex)
             isTrue = CheckOutputFile(optarg);
             break;
         }
-        case 'w'{
+        case 'w':{
             if(!strcmp(optarg, "debug")){
                 SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(3));
             }else if(!strcmp(optarg, "info")){
