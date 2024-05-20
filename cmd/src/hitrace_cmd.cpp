@@ -126,6 +126,7 @@ const unsigned int CHUNK_SIZE = 65536;
 const int SHELL_UID = 2000;
 
 constexpr const char *TRACE_TAG_PROPERTY = "debug.hitrace.tags.enableflags";
+constexpr const char *TRACE_TAG_LEVEL = "debug.hitrace.tags.level";
 
 // various operating paths of ftrace
 constexpr const char *TRACING_ON_PATH = "tracing_on";
@@ -432,6 +433,19 @@ static bool ParseOpt(int opt, char** argv, int optIndex)
             isTrue = CheckOutputFile(optarg);
             break;
         }
+        case 'w'{
+            if(!strcmp(optarg, "debug")){
+                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(3));
+            }else if(!strcmp(optarg, "info")){
+                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(2));
+            }else if(!strcmp(optarg, "critical")){
+                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(1));
+            }else{
+                ConsoleLog("wrong level");
+                isTrue=false;
+            }
+            break;
+        }
         case 'z':
             g_traceArgs.isCompress = true;
             break;
@@ -471,7 +485,7 @@ static bool HandleOpt(int argc, char** argv)
     bool isTrue = true;
     int opt = 0;
     int optionIndex = 0;
-    string shortOption = "b:c:hlo:t:z";
+    string shortOption = "b:c:hlo:t:w:z";
     int argcSize = argc;
     while (isTrue && argcSize-- > 0) {
         opt = getopt_long(argc, argv, shortOption.c_str(), LONG_OPTIONS, &optionIndex);
@@ -490,6 +504,7 @@ static void StopTrace()
     const int napTime = 10000;
     usleep(napTime);
     SetTraceTagsEnabled(0);
+    SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(0));
     SetFtraceEnabled(TRACING_ON_PATH, false);
 }
 
