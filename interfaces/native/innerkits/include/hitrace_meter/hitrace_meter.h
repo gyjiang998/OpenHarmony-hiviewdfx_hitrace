@@ -166,6 +166,13 @@ void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int6
 void CountTraceWrapper(uint64_t label, const char *name, int64_t count);
 bool IsTagEnabled(uint64_t tag);
 
+void StartTraceEx(uint64_t labal, int level, const std::string& value, float limit = -1);
+void FinishTraceEx(uint64_t labal, int level);
+void StartAsyncTraceEx(uint64_t labal, int level, const std::string& customCategory, const std::string& value, int32_t taskId, float limit = -1);
+void FinishAsyncTraceEx(uint64_t labal, int level, const std::string& customCategory, const std::string& value, int32_t taskId);
+void CountTraceEx(uint64_t labal, int level, const std::string& name, int64_t count);
+bool IsTraceEnabled();
+
 enum RetType {
     RET_SUCC = 0, // Successful
     RET_STARTED = 1, // The capture process has already started
@@ -182,6 +189,14 @@ enum TraceFlag {
     FLAG_MAIN_THREAD = 1,
     FLAG_ALL_THREAD = 2
 };
+
+enum TraceLevel {
+    TRACE_DEFAULT = 0,
+    TRACE_CRITICAL = 1,
+    TRACE_INFO = 2,
+    TRACE_DEBUG = 3
+};
+
 #ifdef HITRACE_UNITTEST
 void SetReloadPid(bool isReloadPid);
 void SetpidHasReload(bool ispidHasReload);
