@@ -85,6 +85,13 @@ enum RunningState {
     SHOW_LIST_CATEGORY = 32,  // -l, --list_categories
 };
 
+enum TraceLevel {
+    TRACE_DEFAULT=0,
+    TRACE_CRITICAL=1,
+    TRACE_INFO=2,
+    TRACE_DEBUG=3
+};
+
 const std::map<RunningState, std::string> STATE_INFO = {
     { STATE_NULL, "STATE_NULL" },
     { RECORDING_SHORT_TEXT, "RECORDING_SHORT_TEXT" },
@@ -433,16 +440,16 @@ static bool ParseOpt(int opt, char** argv, int optIndex)
             isTrue = CheckOutputFile(optarg);
             break;
         }
-        case 'w':{
-            if(!strcmp(optarg, "debug")){
-                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(3));
-            }else if(!strcmp(optarg, "info")){
-                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(2));
-            }else if(!strcmp(optarg, "critical")){
-                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(1));
-            }else{
+        case 'w': {
+            if (!strcmp(optarg, "debug")) {
+                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(TRACE_DEBUG));
+            } else if (!strcmp(optarg, "info")) {
+                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(TRACE_INFO));
+            } else if (!strcmp(optarg, "critical")) {
+                SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(TRACE_CRITICAL));
+            } else {
                 ConsoleLog("wrong level");
-                isTrue=false;
+                isTrue = false;
             }
             break;
         }
@@ -504,7 +511,7 @@ static void StopTrace()
     const int napTime = 10000;
     usleep(napTime);
     SetTraceTagsEnabled(0);
-    SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(0));
+    SetPropertyInner(TRACE_TAG_LEVEL, std::to_string(TRACE_DEFAULT));
     SetFtraceEnabled(TRACING_ON_PATH, false);
 }
 
