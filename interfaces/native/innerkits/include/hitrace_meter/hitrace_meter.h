@@ -190,13 +190,6 @@ enum TraceFlag {
     FLAG_ALL_THREAD = 2
 };
 
-enum TraceLevel {
-    TRACE_DEFAULT = 0,
-    TRACE_CRITICAL = 1,
-    TRACE_INFO = 2,
-    TRACE_DEBUG = 3
-};
-
 #ifdef HITRACE_UNITTEST
 void SetReloadPid(bool isReloadPid);
 void SetpidHasReload(bool ispidHasReload);
