@@ -86,10 +86,10 @@ enum RunningState {
 };
 
 enum TraceLevel {
-    TRACE_DEFAULT=0,
-    TRACE_CRITICAL=1,
-    TRACE_INFO=2,
-    TRACE_DEBUG=3
+    TRACE_DEFAULT = 0,
+    TRACE_CRITICAL = 1,
+    TRACE_INFO = 2,
+    TRACE_DEBUG = 3
 };
 
 const std::map<RunningState, std::string> STATE_INFO = {
