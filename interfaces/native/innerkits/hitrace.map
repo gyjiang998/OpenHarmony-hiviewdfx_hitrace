@@ -27,6 +27,12 @@
         CountTraceDebug;
         CountTraceWrapper;
         IsTagEnabled;
+        StartTraceEx;
+        FinishTraceEx;
+        StartAsyncTraceEx;
+        FinishAsyncTraceEx;
+        CountTraceEx;
+        IsTraceEnabled;
         StartCaptureAppTrace;
         StopCaptureAppTrace;
         "OHOS::HiviewDFX::Hitrace::GetTraceMode()";
@@ -61,6 +67,12 @@
         "FinishAsyncTraceCwrapper";
         "CountTraceCwrapper";
         "StartTraceChainPoint";
+        "StartTraceExCwrapper";
+        "FinishTraceExCwrapper";
+        "StartAsyncTraceExCwrapper";
+        "FinishAsyncTraceExCwrapper";
+        "CountTraceExCwrappe";
+        "IsTraceEnableCWrapper";
     };
   local:
     *;
