@@ -69,6 +69,7 @@ const std::string KEY_RO_DEBUGGABLE = "ro.debuggable";
 const std::string KEY_PREFIX = "debug.hitrace.app_";
 const std::string SANDBOX_PATH = "/data/storage/el2/log/";
 const std::string PHYSICAL_PATH = "/data/app/el2/100/log/";
+const std::string KEY_TRACE_LEVEL = "debug.hitrace.tags.level";
 
 constexpr int VAR_NAME_MAX_SIZE = 400;
 constexpr int NAME_NORMAL_LEN = 512;
