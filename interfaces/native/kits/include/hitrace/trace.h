@@ -668,6 +668,14 @@ void OH_HiTrace_FinishAsyncTrace(const char *name, int32_t taskId);
  */
 void OH_HiTrace_CountTrace(const char *name, int64_t count);
 
+
+void OH_HiTrace_StartTraceEx(int level, const char *name);
+void OH_HiTrace_FinishTraceEx(int level);
+void OH_HiTrace_StartAsyncTraceEx(int level, const char *customCategory const char *name, int32_t taskId);
+void OH_HiTrace_FinishAsyncTraceEx(int level, const char *customCategory const char *name, int32_t taskId);
+void OH_HiTrace_CountTraceEx(int level, const char *name, int64_t count);
+int OH_HiTrace_IsTraceEnabled(void);
+
 #ifdef __cplusplus
 }
 #endif
