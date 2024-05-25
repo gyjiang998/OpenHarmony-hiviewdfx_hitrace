@@ -60,6 +60,7 @@ std::atomic<bool> g_pidHasReload(false);
 std::atomic<uint64_t> g_tagsProperty(HITRACE_TAG_NOT_READY);
 std::atomic<uint64_t> g_appTag(HITRACE_TAG_NOT_READY);
 std::atomic<int64_t> g_appTagMatchPid(-1);
+std::atomic<uint8_t> g_tagsLevel(0);
 
 const std::string KEY_TRACE_TAG = "debug.hitrace.tags.enableflags";
 const std::string KEY_APP_NUMBER = "debug.hitrace.app_number";
@@ -68,6 +69,7 @@ const std::string KEY_RO_DEBUGGABLE = "ro.debuggable";
 const std::string KEY_PREFIX = "debug.hitrace.app_";
 const std::string SANDBOX_PATH = "/data/storage/el2/log/";
 const std::string PHYSICAL_PATH = "/data/app/el2/100/log/";
+const std::string KEY_TRACE_LEVEL = "debug.hitrace.tags.level";
 
 constexpr int VAR_NAME_MAX_SIZE = 400;
 constexpr int NAME_NORMAL_LEN = 512;
@@ -150,6 +152,7 @@ inline void UpdateSysParamTags()
         uint64_t tags = 0;
         tags = strtoull(paramValue, nullptr, 0);
         g_tagsProperty = (tags | HITRACE_TAG_ALWAYS) & HITRACE_TAG_VALID_MASK;
+        g_tagsLevel = OHOS::system::GetUintParameter<uint8_t>(KEY_TRACE_LEVEL, 0);
     }
     int appPidChanged = 0;
     const char *paramPid = CachedParameterGetChanged(g_appPidCachedHandle, &changed);
@@ -221,6 +224,7 @@ void OpenTraceMarkerFile()
     }
     // get tags and pid
     g_tagsProperty = OHOS::system::GetUintParameter<uint64_t>(KEY_TRACE_TAG, 0);
+    g_tagsLevel = OHOS::system::GetUintParameter<uint8_t>(KEY_TRACE_LEVEL, 0);
     CreateCacheHandle();
     InitPid();
 
@@ -731,6 +735,13 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
         WriteAppTrace(type, name, value);
     }
 }
+void AddHitraceMeterMarkerWithLevel(int level, MarkerType type, uint64_t tag, const std::string& name, const int64_t value)
+{
+    if (level < 0 || level > g_tagsLevel) {
+        return;
+    }
+    AddHitraceMeterMarker(type, tag, name, value);
+}
 }; // namespace
 
 #ifdef HITRACE_UNITTEST
@@ -1057,6 +1068,34 @@ void CountTraceWrapper(uint64_t label, const char *name, int64_t count)
     std::string traceName = name;
     CountTrace(label, traceName, count);
 }
+
+void StartTraceEx(uint64_t label, int level, const std::string& value, float limit UNUSED_PARAM)
+{
+    AddHitraceMeterMarkerWithLevel(level, MARKER_BEGIN, label, value, 0);
+}
+void FinishTraceEx(uint64_t label, int level)
+{
+    AddHitraceMeterMarkerWithLevel(level, MARKER_END, label, EMPTY_TRACE_NAME, 0);
+}
+void StartAsyncTraceEx(uint64_t labal, int level, const std::string& customCategory, const std::string& value, int32_t taskId, float limit UNUSED_PARAM)
+{
+    std::string temp=customCategory+"$$"+value;
+    AddHitraceMeterMarkerWithLevel(level, MARKER_ASYNC_BEGIN, labal, temp, taskId);
+}
+void FinishAsyncTraceEx(uint64_t labal, int level, const std::string& customCategory, const std::string& value, int32_t taskId)
+{
+    std::string temp=customCategory+"$$"+value;
+    AddHitraceMeterMarkerWithLevel(level, MARKER_ASYNC_END, labal, temp, taskId);
+}
+void CountTraceEx(uint64_t labal, int level, const std::string& name, int64_t count)
+{
+    AddHitraceMeterMarkerWithLevel(level, MARKER_INT, labal, name, count);
+}
+bool IsTraceEnabled()
+{
+    return !g_isHitraceMeterDisabled;
+}
+
 
 HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ...) : mTag(label)
 {
