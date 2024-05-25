@@ -71,7 +71,7 @@
         "FinishTraceExCwrapper";
         "StartAsyncTraceExCwrapper";
         "FinishAsyncTraceExCwrapper";
-        "CountTraceExCwrappe";
+        "CountTraceExCwrapper";
         "IsTraceEnableCWrapper";
     };
   local:
