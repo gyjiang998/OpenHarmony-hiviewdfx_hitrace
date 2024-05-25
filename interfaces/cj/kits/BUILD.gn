@@ -32,10 +32,14 @@ ohos_shared_library("cj_hitracechain_ffi") {
 
   configs = []
 
-  sources = [
-    "./src/hitracechain_ffi.cpp",
-    "./src/hitracechain_impl.cpp",
-  ]
+  if (!ohos_indep_compiler_enable && product_name != "ohos-sdk") {
+    sources = [
+      "./src/hitracechain_ffi.cpp",
+      "./src/hitracechain_impl.cpp",
+    ]
+  } else {
+    sources = [ "./src/hitracechain_mock.cpp" ]
+  }
 
   deps = [ "../../native/innerkits:libhitracechain" ]
 
@@ -57,10 +61,16 @@ ohos_shared_library("cj_hitracemeter_ffi") {
     "include/",
     "../../frameworks/include",
   ]
-  sources = [
-    "./src/hitracemeter_ffi.cpp",
-    "./src/hitracemeter_impl.cpp",
-  ]
+
+  if (!ohos_indep_compiler_enable && product_name != "ohos-sdk") {
+    sources = [
+      "./src/hitracemeter_ffi.cpp",
+      "./src/hitracemeter_impl.cpp",
+    ]
+  } else {
+    sources = [ "./src/hitracemeter_mock.cpp" ]
+  }
+
   deps = [ "../../native/innerkits:hitrace_meter" ]
   external_deps = []
   external_deps += [
