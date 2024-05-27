@@ -668,10 +668,76 @@ void OH_HiTrace_FinishAsyncTrace(const char *name, int32_t taskId);
  */
 void OH_HiTrace_CountTrace(const char *name, int64_t count);
 
+/**
+ * @brief Marks the start of a synchronous trace task.
+ *
+ * This API provides a starter of synchronous trace pair with level.
+ *
+ * @param level Severity of a trace task.
+ * @param name Name of a trace task.
+ *
+ * @syscap SystemCapability.HiviewDFX.HiTrace
+ * @since 12
+ */
 void OH_HiTrace_StartTraceEx(int level, const char *name);
+
+/**
+ * @brief Marks the end of a synchronous trace task.
+ *
+ * This API provides a terminator of synchronous trace pair with level.
+ *
+ * @param level Severity of a trace task.
+ *
+ * @syscap SystemCapability.HiviewDFX.HiTrace
+ * @since 12
+ */
 void OH_HiTrace_FinishTraceEx(int level);
+/**
+ * @brief Marks the start of a asynchronous trace task.
+ *
+ * This API provides a starter of asynchronous trace pair with level.
+ *
+ * @param level Severity of a trace task.
+ * @param customCategory Category of the asynchronous trace task. If customCategory are the same, the trace point
+ * will be place on the same road on dashboard.
+ * @param name Name of the asynchronous trace task.
+ * @param taskId ID of the asynchronous trace task. The start and end of an asynchronous trace task do not occur in
+ * sequence. Therefore, the start and end of an asynchronous trace need to be matched based on the task name and the
+ * unique task ID together.
+ *
+ * @syscap SystemCapability.HiviewDFX.HiTrace
+ * @since 12
+ */
 void OH_HiTrace_StartAsyncTraceEx(int level, const char *customCategory const char *name, int32_t taskId);
+/**
+ * @brief Marks the end of a asynchronous trace task.
+ *
+ * This API provides a terminator of asynchronous trace pair with level.
+ *
+ * @param level Severity of a trace task.
+ * @param customCategory Category of the asynchronous trace task. If customCategory are the same, the trace point
+ * will be place on the same road on dashboard.
+ * @param name Name of the asynchronous trace task.
+ * @param taskId ID of the asynchronous trace task. The start and end of an asynchronous trace task do not occur in
+ * sequence. Therefore, the start and end of an asynchronous trace need to be matched based on the task name and the
+ * unique task ID together.
+ *
+ * @syscap SystemCapability.HiviewDFX.HiTrace
+ * @since 12
+ */
 void OH_HiTrace_FinishAsyncTraceEx(int level, const char *customCategory const char *name, int32_t taskId);
+/**
+ * @brief Traces the value change of an integer variable based on its name.
+ *
+ * This API provides a counter trace point with level.
+ *
+ * @param level Severity of a trace task.
+ * @param name Name of the integer variable. It does not need to be the same as the real variable name.
+ * @param count Integer value. Generally, an integer variable can be passed.
+ *
+ * @syscap SystemCapability.HiviewDFX.HiTrace
+ * @since 12
+ */
 void OH_HiTrace_CountTraceEx(int level, const char *name, int64_t count);
 
 #ifdef __cplusplus
