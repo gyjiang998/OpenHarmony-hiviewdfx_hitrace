@@ -50,6 +50,36 @@ void StartTraceChainPoint(const struct HiTraceIdStruct* hiTraceId, const char *v
     StartTraceChain(HITRACE_TAG_OHOS, hiTraceId, value);
 }
 
+void StartTraceExCwrapper(uint64_t tag, int level, const char *value)
+{
+    StartTraceEx(tag, level, value);
+}
+
+void FinishTraceExCwrapper(uint64_t tag, int level)
+{
+    FinishTraceEx(tag, level);
+}
+
+void StartAsyncTraceExCwrapper(uint64_t tag, int level, const char *customCategory, const char *value, int32_t taskId)
+{
+    StartAsyncTraceEx(tag, level, customCategory, value, taskId);
+}
+
+void FinishAsyncTraceExCwrapper(uint64_t tag, int level, const char *customCategory, const char *value, int32_t taskId)
+{
+    FinishAsyncTraceEx(tag, level, customCategory, value, taskId);
+}
+
+void CountTraceExCwrapper(uint64_t tag, int level, const char *value, int64_t count)
+{
+    CountTraceEx(tag, level, value, count);
+}
+
+int IsTraceEnableCWrapper(void)
+{
+    return IsTraceEnabled() ? 1 : 0;
+}
+
 #ifdef __cplusplus
 }
 #endif

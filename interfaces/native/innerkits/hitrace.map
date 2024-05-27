@@ -26,6 +26,11 @@
         CountTrace;
         CountTraceDebug;
         CountTraceWrapper;
+        StartTraceEx;
+        FinishTraceEx;
+        StartAsyncTraceEx;
+        FinishAsyncTraceEx;
+        CountTraceEx;
         IsTagEnabled;
         StartCaptureAppTrace;
         StopCaptureAppTrace;
@@ -61,6 +66,12 @@
         "FinishAsyncTraceCwrapper";
         "CountTraceCwrapper";
         "StartTraceChainPoint";
+        "StartTraceExCwrapper";
+        "FinishTraceExCwrapper";
+        "StartAsyncTraceExCwrapper";
+        "FinishAsyncTraceExCwrapper";
+        "CountTraceExCwrapper";
+        "IsTraceEnableCWrapper";
     };
   local:
     *;
