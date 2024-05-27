@@ -75,10 +75,6 @@ void CountTraceExCwrapper(uint64_t tag, int level, const char *value, int64_t co
     CountTraceEx(tag, level, value, count);
 }
 
-int IsTraceEnableCWrapper(void)
-{
-    return IsTraceEnabled() ? 1 : 0;
-}
 
 #ifdef __cplusplus
 }
