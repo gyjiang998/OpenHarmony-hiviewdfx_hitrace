@@ -187,7 +187,6 @@ void SetReloadPid(bool isReloadPid);
 void SetpidHasReload(bool ispidHasReload);
 void SetAppFd(int appFd);
 void SetMarkerFd(int markerFd);
-void SetFileLimitSize(uint64_t fileLimitSize);
 void SetAddHitraceMeterMarker(uint64_t label, const std::string& value);
 void SetAddTraceMarkerLarge(const std::string& name, const int64_t value);
 void SetWriteAppTrace(TraceFlag appFlag, const std::string& name, const int64_t value, bool tid);
