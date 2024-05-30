@@ -45,3 +45,25 @@ void OH_HiTrace_CountTrace(const char *name, int64_t count)
 {
     CountTraceCwrapper(HITRACE_TAG_APP, name, count);
 }
+
+
+void OH_HiTrace_StartTraceEx(int level, const char *name)
+{
+    StartTraceExCwrapper(HITRACE_TAG_APP, level, name);
+}
+void OH_HiTrace_FinishTraceEx(int level)
+{
+    FinishTraceExCwrapper(HITRACE_TAG_APP, level);
+}
+void OH_HiTrace_StartAsyncTraceEx(int level, const char *customCategory, const char *name, int32_t taskId)
+{
+    StartAsyncTraceExCwrapper(HITRACE_TAG_APP, level, customCategory, name, taskId);
+}
+void OH_HiTrace_FinishAsyncTraceEx(int level, const char *customCategory, const char *name, int32_t taskId)
+{
+    FinishAsyncTraceExCwrapper(HITRACE_TAG_APP, level, customCategory, name, taskId);
+}
+void OH_HiTrace_CountTraceEx(int level, const char *name, int64_t count)
+{
+    CountTraceExCwrapper(HITRACE_TAG_APP, level, name, count);
+}

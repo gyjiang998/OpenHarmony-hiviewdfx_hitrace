@@ -37,6 +37,16 @@ void CountTraceCwrapper(uint64_t tag, const char *value, int64_t count);
 struct HiTraceIdStruct;
 void StartTraceChainPoint(const struct HiTraceIdStruct* hiTraceId, const char *value);
 
+void StartTraceExCwrapper(uint64_t tag, int level, const char *value);
+
+void FinishTraceExCwrapper(uint64_t tag, int level);
+
+void StartAsyncTraceExCwrapper(uint64_t tag, int level, const char *customCategory, const char *value, int32_t taskId);
+
+void FinishAsyncTraceExCwrapper(uint64_t tag, int level, const char *customCategory, const char *value, int32_t taskId);
+
+void CountTraceExCwrapper(uint64_t tag, int level, const char *value, int64_t count);
+
 #ifdef __cplusplus
 }
 #endif

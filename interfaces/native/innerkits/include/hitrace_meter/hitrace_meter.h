@@ -164,7 +164,13 @@ void MiddleTraceDebug(bool isDebug, uint64_t label, const std::string& beforeVal
 void CountTrace(uint64_t label, const std::string& name, int64_t count);
 void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count);
 void CountTraceWrapper(uint64_t label, const char *name, int64_t count);
-bool IsTagEnabled(uint64_t tag);
+bool IsTagEnabled(uint64_t label);
+
+void StartTraceEx(uint64_t labal, int level, const std::string& value, float limit = -1);
+void FinishTraceEx(uint64_t labal, int level);
+void StartAsyncTraceEx(uint64_t labal, int level, const std::string& customCategory, const std::string& value, int32_t taskId, float limit = -1);
+void FinishAsyncTraceEx(uint64_t labal, int level, const std::string& customCategory, const std::string& value, int32_t taskId);
+void CountTraceEx(uint64_t labal, int level, const std::string& name, int64_t count);
 
 enum RetType {
     RET_SUCC = 0, // Successful

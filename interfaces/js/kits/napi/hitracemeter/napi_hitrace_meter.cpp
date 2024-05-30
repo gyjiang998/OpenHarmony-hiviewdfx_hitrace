@@ -25,8 +25,12 @@ using namespace OHOS::HiviewDFX;
 namespace {
 constexpr int FIRST_ARG_INDEX = 0;
 constexpr int SECOND_ARG_INDEX = 1;
+constexpr int THIRD_ARG_INDEX = 2;
+constexpr int FORTH_ARG_INDEX = 3;
+constexpr int ARGC_NUMBER_ONE = 1;
 constexpr int ARGC_NUMBER_TWO = 2;
 constexpr int ARGC_NUMBER_THREE = 3;
+constexpr int ARGC_NUMBER_FOUR = 4;
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002D33
 
@@ -253,6 +257,108 @@ static napi_value JSTraceCount(napi_env env, napi_callback_info info)
     return nullptr;
 }
 
+static napi_value JSTraceSyncStart(napi_env env, napi_callback_info info)
+{
+    size_t argc = ARGC_NUMBER_TWO;
+    napi_value argv[ARGC_NUMBER_TWO];
+    ParseParams(env, info, argc, argv);
+    NAPI_ASSERT(env, argc >= ARGC_NUMBER_TWO, "Wrong number of arguments");
+    int32_t level = 0;
+    if (!ParseInt32Param(env, argv[FIRST_ARG_INDEX], level)) {
+        return nullptr;
+    }
+    std::string name;
+    if (!ParseStringParam(env, argv[SECOND_ARG_INDEX], name)) {
+        return nullptr;
+    }
+    StartTraceEx(HITRACE_TAG_APP, level, name);
+    return nullptr;
+}
+static napi_value JSTraceSyncFinish(napi_env env, napi_callback_info info)
+{
+    size_t argc = ARGC_NUMBER_ONE;
+    napi_value argv[ARGC_NUMBER_ONE];
+    ParseParams(env, info, argc, argv);
+    NAPI_ASSERT(env, argc >= ARGC_NUMBER_ONE, "Wrong number of arguments");
+    int32_t level = 0;
+    if (!ParseInt32Param(env, argv[FIRST_ARG_INDEX], level)) {
+        return nullptr;
+    }
+    FinishTraceEx(HITRACE_TAG_APP, level);
+    return nullptr;
+}
+static napi_value JSTraceAsyncStart(napi_env env, napi_callback_info info)
+{
+    size_t argc = ARGC_NUMBER_FOUR;
+    napi_value argv[ARGC_NUMBER_FOUR];
+    ParseParams(env, info, argc, argv);
+    NAPI_ASSERT(env, argc >= ARGC_NUMBER_FOUR, "Wrong number of arguments");
+    int32_t level = 0;
+    if (!ParseInt32Param(env, argv[FIRST_ARG_INDEX], level)) {
+        return nullptr;
+    }
+    std::string category;
+    if (!ParseStringParam(env, argv[SECOND_ARG_INDEX], category)) {
+        return nullptr;
+    }
+    std::string name;
+    if (!ParseStringParam(env, argv[THIRD_ARG_INDEX], name)) {
+        return nullptr;
+    }
+    int32_t taskId = 0;
+    if (!ParseInt32Param(env, argv[FORTH_ARG_INDEX], taskId)) {
+        return nullptr;
+    }
+    StartAsyncTraceEx(HITRACE_TAG_APP, level, category, name, taskId);
+    return nullptr;
+}
+static napi_value JSTraceAsyncFinish(napi_env env, napi_callback_info info)
+{
+    size_t argc = ARGC_NUMBER_FOUR;
+    napi_value argv[ARGC_NUMBER_FOUR];
+    ParseParams(env, info, argc, argv);
+    NAPI_ASSERT(env, argc >= ARGC_NUMBER_FOUR, "Wrong number of arguments");
+    int32_t level = 0;
+    if (!ParseInt32Param(env, argv[FIRST_ARG_INDEX], level)) {
+        return nullptr;
+    }
+    std::string category;
+    if (!ParseStringParam(env, argv[SECOND_ARG_INDEX], category)) {
+        return nullptr;
+    }
+    std::string name;
+    if (!ParseStringParam(env, argv[THIRD_ARG_INDEX], name)) {
+        return nullptr;
+    }
+    int32_t taskId = 0;
+    if (!ParseInt32Param(env, argv[FORTH_ARG_INDEX], taskId)) {
+        return nullptr;
+    }
+    FinishAsyncTraceEx(HITRACE_TAG_APP, level, category, name, taskId);
+    return nullptr;
+}
+static napi_value JSTraceCountEx(napi_env env, napi_callback_info info)
+{
+    size_t argc = ARGC_NUMBER_THREE;
+    napi_value argv[ARGC_NUMBER_THREE];
+    ParseParams(env, info, argc, argv);
+    NAPI_ASSERT(env, argc >= ARGC_NUMBER_THREE, "Wrong number of arguments");
+    int32_t level = 0;
+    if (!ParseInt32Param(env, argv[FIRST_ARG_INDEX], level)) {
+        return nullptr;
+    }
+    std::string name;
+    if (!ParseStringParam(env, argv[SECOND_ARG_INDEX], name)) {
+        return nullptr;
+    }
+    int64_t count = 0;
+    if (!ParseInt64Param(env, argv[THIRD_ARG_INDEX], count)) {
+        return nullptr;
+    }
+    CountTraceEx(HITRACE_TAG_APP, level, name, count);
+    return nullptr;
+}
+
 static napi_value JSStartCaptureAppTrace(napi_env env, napi_callback_info info)
 {
     size_t argc = ARGC_NUMBER_THREE;
@@ -309,6 +415,11 @@ static napi_value HiTraceMeterInit(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("traceByValue", JSTraceCount),
         DECLARE_NAPI_FUNCTION("startCaptureAppTrace", JSStartCaptureAppTrace),
         DECLARE_NAPI_FUNCTION("stopCaptureAppTrace", JSStopCaptureAppTrace),
+        DECLARE_NAPI_FUNCTION("startSyncTrace", JSTraceSyncStart),
+        DECLARE_NAPI_FUNCTION("finishSyncTrace", JSTraceSyncFinish),
+        DECLARE_NAPI_FUNCTION("startAsyncTrace", JSTraceAsyncStart),
+        DECLARE_NAPI_FUNCTION("finishAsyncTrace", JSTraceAsyncFinish),
+        DECLARE_NAPI_FUNCTION("traceByValueEx", JSTraceCountEx),
     };
     NAPI_CALL(env, napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc));
     return exports;
