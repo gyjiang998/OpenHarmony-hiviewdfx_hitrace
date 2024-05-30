@@ -231,7 +231,10 @@ void WriteFailedLog()
 
 void WriteToTraceMarker(const char* buf, const int count)
 {
-    if (UNEXPECTANTLY(count <= 0 || count >= BUFFER_LEN)) {
+    if (UNEXPECTANTLY(count <= 0)) {
+        return;
+    }
+    if (UNEXPECTANTLY(count >= BUFFER_LEN)) {
         return;
     }
     if (write(g_markerFd, buf, count) < 0) {
@@ -593,7 +596,6 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
-    // attention: if appspawn encounters a crash exception, we should reload pid.
     if (UNEXPECTANTLY(g_needReloadPid && !g_pidHasReload)) {
         ReloadPid();
     }
@@ -612,7 +614,7 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
         // record fomart: "type|pid|name value".
         char buf[BUFFER_LEN] = {0};
         int len = name.length();
-        if (EXPECTANTLY(len <= NAME_NORMAL_LEN)) {
+        if (UNEXPECTANTLY(len <= NAME_NORMAL_LEN)) {
             HiTraceId hiTraceId = (hiTraceIdStruct == nullptr) ? HiTraceChain::GetId() : HiTraceId(*hiTraceIdStruct);
             bool isHiTraceIdValid = hiTraceId.IsValid();
             int bytes = 0;
