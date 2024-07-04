@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 Huawei Device Co., Ltd.
+ * Copyright (C) 2023-2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,14 +16,17 @@
 #ifndef HITRACE_DUMP_H
 #define HITRACE_DUMP_H
 
+#include <atomic>
+#include <mutex>
 #include <string>
 #include <vector>
 
+#include "hitrace_dump_utils.h"
+#include "nocopyable.h"
+
 namespace OHOS {
 namespace HiviewDFX {
-
 namespace Hitrace {
-
 enum TraceErrorCode : uint8_t {
     SUCCESS = 0,
     TRACE_NOT_SUPPORTED = 1,
@@ -47,67 +50,135 @@ struct TraceRetInfo {
     std::vector<std::string> outputFiles;
 };
 
+class TraceDumper final {
+public:
+    static TraceDumper &GetInstance();
+    ~TraceDumper() = default;
+
+    /**
+     * Get the current trace mode.
+    */
+    TraceMode GetTraceMode();
+
+    /**
+     * Set trace parameters based on args for CMD_MODE.
+    */
+    TraceErrorCode OpenTrace(const std::string &args);
+
+    /**
+     * Set trace tags based on tagGroups for SERVICE_MODE.
+    */
+    TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups);
+
+    /**
+     * Reading trace data once from ftrace ringbuffer in the kernel.
+     * Using child processes to process trace tasks.
+    */
+    TraceRetInfo DumpTrace();
+
+    /**
+     * Reading trace data once from ftrace ringbuffer in the kernel.
+     * Using child processes to process trace tasks.
+     * timeLimit: the maximum time(s) allowed for the trace task.
+    */
+    TraceRetInfo DumpTrace(int timeLimit);
+
+    /**
+     * Enable sub threads to periodically drop disk trace data.
+     * End the periodic disk drop task until the next call to DumpTraceOff().
+    */
+    TraceErrorCode DumpTraceOn();
+
+    /**
+     * End the periodic disk drop task.
+    */
+    TraceRetInfo DumpTraceOff();
+
+    /**
+     * Turn off trace mode.
+    */
+    TraceErrorCode CloseTrace();
+
+    /**
+     * Get g_traceFilesTable.
+    */
+    std::vector<std::pair<std::string, int>> GetTraceFilesTable();
+
+    /**
+     * Set g_traceFilesTable.
+    */
+    void SetTraceFilesTable(std::vector<std::pair<std::string, int>>& traceFilesTable);
+
 #ifdef HITRACE_UNITTEST
-void SetSysInitParamTags(uint64_t sysInitParamTags);
-bool SetCheckParam();
+    void SetSysInitParamTags(uint64_t sysInitParamTags);
+    bool SetCheckParam();
 #endif
 
-/**
- * Get the current trace mode.
-*/
-TraceMode GetTraceMode();
+private:
+    TraceDumper();
+    DISALLOW_COPY_AND_ASSIGN(TraceDumper);
 
-/**
- * Set trace parameters based on args for CMD_MODE.
-*/
-TraceErrorCode OpenTrace(const std::string &args);
+    std::string GetTraceFilePath(const std::string& filename);
+    bool IsTraceMounted();
+    void TraceShutDown(const std::map<std::string, TagCategory> &allTags);
+    void TruncateTraceFile();
+    bool ResetTracingConfig(const TraceParams &traceParams, const std::map<std::string, TagCategory> &allTags,
+                            const std::map<std::string, std::vector<std::string>> &tagGroupTable);
+    void EnableTraceTags(const TraceParams &traceParams, const std::map<std::string, TagCategory> &allTags,
+                         const std::map<std::string, std::vector<std::string>> &tagGroupTable);
 
-/**
- * Set trace tags based on tagGroups for SERVICE_MODE.
-*/
-TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups);
 
-/**
- * Reading trace data once from ftrace ringbuffer in the kernel.
- * Using child processes to process trace tasks.
-*/
-TraceRetInfo DumpTrace();
+    TraceErrorCode HandleTraceOpenLocked(const TraceParams &traceParams,
+                                         const std::map<std::string, TagCategory> &allTags,
+                                         const std::map<std::string, std::vector<std::string>> &tagGroupTable)
+    TraceErrorCode HandleServiceTraceOpenLocked(const std::vector<std::string> &tagGroups,
+                                                const std::map<std::string, TagCategory> &allTags,
+                                                const std::map<std::string, std::vector<std::string>> &tagGroupTable);
 
-/**
- * Reading trace data once from ftrace ringbuffer in the kernel.
- * Using child processes to process trace tasks.
- * timeLimit: the maximum time(s) allowed for the trace task.
-*/
-TraceRetInfo DumpTrace(int timeLimit);
+    TraceErrorCode DumpTraceInnerLocked(std::vector<std::string> &outputFiles);
+    void ClearOldTraceFileLocked();
+    void SearchFromTable(std::vector<std::string> &outputFiles, int nowSec);
+    bool GenerateNewFile(int &outFd, std::string &outPath);
 
-/**
- * Enable sub threads to periodically drop disk trace data.
- * End the periodic disk drop task until the next call to DumpTraceOff().
-*/
-TraceErrorCode DumpTraceOn();
+    bool CheckFileExist(const std::string &outputFile);
+    bool CheckParam();
+    bool CheckTraceFile();
+    bool CheckServiceRunning();
 
-/**
- * End the periodic disk drop task.
-*/
-TraceRetInfo DumpTraceOff();
+    void RestartService();
+    bool DumpTraceLoop(const std::string &outputFileName, bool isLimited);
+    void ProcessDumpTask();
+    void MonitorServiceTask();
 
-/**
- * Turn off trace mode.
-*/
-TraceErrorCode CloseTrace();
+    bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std::string &outputFile);
+    bool WriteEventsFormat(const std::string& traceRootPath, int outFd, const std::string &outputFile);
+    bool WriteHeaderPage(int outFd, const std::string &outputFile);
+    bool WritePrintkFormats(int outFd, const std::string &outputFile);
+    bool WriteKallsyms(int outFd);
+    bool HmWriteCpuRawInner(int outFd, const std::string &outputFile);
+    bool WriteCpuRawInner(int outFd, const std::string &outputFile);
+    bool WriteCpuRaw(int outFd, const std::string &outputFile);
+    bool WriteCmdlines(int outFd, const std::string &outputFile);
+    bool WriteTgids(int outFd, const std::string &outputFile)
 
-/**
- * Get g_traceFilesTable.
-*/
-std::vector<std::pair<std::string, int>> GetTraceFilesTable();
-
-/**
- * Set g_traceFilesTable.
-*/
-void SetTraceFilesTable(std::vector<std::pair<std::string, int>>& traceFilesTable);
-} // Hitrace
-
+private:
+    std::atomic<bool> dumpFlag_ = false;
+    std::atomic<bool> dumpEnd_ = true;
+    std::atomic<bool> serviceThreadIsStart_ = false;
+    std::mutex traceMutex_;
+    TraceMode traceMode_ = TraceMode::CLOSE; // protected by g_traceMutex
+    uint64_t sysInitParamTags_ = 0;
+    std::string traceRootPath_ = "";
+    std::vector<std::pair<std::string, int>> traceFilesTable_;
+    std::vector<std::string> outputFilesForCmd_;
+    int outputFileSize_ = 0;
+    int timeLimit_ = 0;
+    int newTraceFileLimit_ = 0;
+    int writeFileLimit_ = 0;
+    bool needGenerateNewTraceFile_ = false;
+    TraceParams currentTraceParams_ = {};
 }
-}
-
+} // namespace Hitrace
+} // namespace HiviewDFX
+} // namespace OHOS
 #endif // HITRACE_DUMP_H

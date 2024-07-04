@@ -212,7 +212,7 @@ static bool WriteStrToFile(const string& filename, const std::string& str)
     return true;
 }
 
-static bool SetFtraceEnabled(const string& path, bool enabled)
+static bool SetFtraceStatus(const string& path, bool enabled)
 {
     return WriteStrToFile(path, enabled ? "1" : "0");
 }
@@ -489,7 +489,7 @@ static void StopTrace()
     const int napTime = 10000;
     usleep(napTime);
     SetTraceTagsEnabled(0);
-    SetFtraceEnabled(TRACING_ON_PATH, false);
+    SetFtraceStatus(TRACING_ON_PATH, false);
 }
 
 static void DumpCompressedTrace(int traceFd, int outFd)
