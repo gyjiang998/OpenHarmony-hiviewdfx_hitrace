@@ -175,6 +175,23 @@ static std::string GetStateInfo(const RunningState state)
     return STATE_INFO.at(state);
 }
 
+static void IsCompressed()
+{
+    ConsoleLog("Whether need trace compressed, Please input: Y or N:");
+    string str;
+    while (getline(cin, str)) {
+        if (str == "Y") {
+            g_traceArgs.isCompress = true;
+            break;
+        } else if (str == "N") {
+            g_traceArgs.isCompress = true;
+            break;
+        } else {
+            ConsoleLog("Invalid input, please try again");
+        }
+    }
+}
+
 static bool IsTraceMounted()
 {
     const string debugfsPath = "/sys/kernel/debug/tracing/";
@@ -564,6 +581,7 @@ static void DumpCompressedTrace(int traceFd, int outFd)
 
 static void DumpTrace()
 {
+    IsCompressed();
     std::string tracePath = g_traceRootPath + TRACE_PATH;
     string traceSpecPath = OHOS::HiviewDFX::Hitrace::CanonicalizeSpecPath(tracePath.c_str());
     int traceFd = open(traceSpecPath.c_str(), O_RDONLY);
