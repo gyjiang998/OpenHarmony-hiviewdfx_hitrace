@@ -58,6 +58,13 @@ bool IsHmKernel()
     }
     return isHM;
 }
+
+bool IsBetaVersion()
+{
+    static bool isBeta = OHOS::system::GetParameter("const.logsystem.versiontype",
+        "unknown").find("beta") != std::string::npos;
+    return isBeta;
+}
 }
 }
 }
