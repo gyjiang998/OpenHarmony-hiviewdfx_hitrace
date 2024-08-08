@@ -104,4 +104,5 @@
       "test": [ "//base/hiviewdfx/hitrace/test:unittest" ]
     }
   }
+  
 }
