@@ -1478,7 +1478,7 @@ TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups)
     g_traceMode = SERVICE_MODE;
 
     ClearRemainingTrace();
-    if (!IsHmKernel() && !g_serviceThreadIsStart) {
+    if (IsBetaVersion() && !g_serviceThreadIsStart) {
         // open SERVICE_MODE monitor thread
         auto it = []() {
             MonitorServiceTask();
