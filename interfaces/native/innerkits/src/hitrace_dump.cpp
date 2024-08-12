@@ -600,7 +600,7 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
                 break;
             } else if (readBytes < 0) {
                 endFlag = true;
-                HILOG_ERROR(LOG_CORE, "WriteFile: read %{public}s, data size: %{public}zd failed, errno: %{public}d.",
+                HILOG_ERROR(LOG_CORE, "WriteFile: read %{public}s, data size: %{public}zd failed, errno: %{public}d .",
                     src.c_str(), readBytes, errno);
                 break;
             }
@@ -681,7 +681,7 @@ void WriteEventFile(std::string &srcPath, int outFd)
         readLen += len;
     } while (true);
     close(srcFd);
-    HILOG_INFO(LOG_CORE, "WriteEventFile end, path: %{public}s, data size: %{public} .", srcPath.c_str(), readLen);
+    HILOG_INFO(LOG_CORE, "WriteEventFile end, path: %{public}s, data size: %{public}.", srcPath.c_str(), readLen);
 }
 
 bool WriteEventsFormat(int outFd, const std::string &outputFile)
