@@ -1139,6 +1139,9 @@ bool EpollWaitforChildProcess(pid_t &pid, int &pipefd)
     read(pipefd, &g_dumpStatus, sizeof(g_dumpStatus));
     close(pipefd);
     close(epollfd);
+    if (waitpid(pid, nullptr, 0) <= 0) {
+        HILOG_ERROR(LOG_CORE, "wait HitraceDump(%{public}d) exit failed, errno(%{public}d)", pid, errno);
+    }
     return true;
 }
 
