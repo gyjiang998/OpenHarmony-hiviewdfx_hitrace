@@ -92,6 +92,7 @@ const int KB_PER_MB = 1024;
 const uint64_t S_TO_NS = 1000000000;
 const int MAX_NEW_TRACE_FILE_LIMIT = 5;
 const int JUDGE_FILE_EXIST = 10;  // Check whether the trace file exists every 10 times.
+const int INT_MAX = 2147483647;
 
 const std::string DEFAULT_OUTPUT_DIR = "/data/log/hitrace/";
 const std::string SNAPSHOT_PREFIX = "trace_";
@@ -590,7 +591,10 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
         traceStartTime = g_traceStartTime;
         traceEndTime = g_traceEndTime;
     }
-
+    int fileSizeThreshold = DEFAULT_FILE_SIZE * KB_PER_MB;
+    if (!g_currentTraceParams.fileSize.empty()) {
+        fileSizeThreshold = std::stoi(g_currentTraceParams.fileSize) * KB_PER_MB;
+    }
     while (true) {
         int bytes = 0;
         bool endFlag = false;
@@ -643,6 +647,16 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
                     writeRet, bytes);
             }
             writeLen += writeRet;
+        }
+
+        if (g_outputFileSize + writeLen + sizeof(contentHeader) >= fileSizeThreshold) {
+            HILOG_ERROR(LOG_CORE, "Failed to write, current round write file size exceeds the file size limit.")
+            break;
+        }
+
+        if (writeLen > INT_MAX - BUFFER_SIZE) {
+            HILOG_ERROR(LOG_CORE, "Failed to write, write file length is nearly overflow.")
+            break;
         }
 
         if (endFlag == true) {
@@ -1581,9 +1595,12 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t traceEndTime)
         return ret;
     }
     {
+        std::time_t now = std::time(nullptr);
+        if (maxDuration > (now - 1)) {
+            maxDuration = 0;
+        }
         std::lock_guard<std::mutex> lock(g_traceMutex);
         if (traceEndTime > 0) {
-            std::time_t now = std::time(nullptr);
             if (traceEndTime > static_cast<uint64_t>(now)) {
                 HILOG_WARN(LOG_CORE, "DumpTrace: Warning: traceEndTime is later than current time.");
             }
