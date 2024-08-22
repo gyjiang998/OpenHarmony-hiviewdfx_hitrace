@@ -169,3 +169,8 @@ group("unittest") {
     deps += [ "unittest/rust/hitracechain:rust_hitracechain_test" ]
   }
 }
+
+group("fuzztest") {
+  testonly = true
+  deps = [ "fuzztest/hitrace_fuzzer:fuzztest" ]
+}
