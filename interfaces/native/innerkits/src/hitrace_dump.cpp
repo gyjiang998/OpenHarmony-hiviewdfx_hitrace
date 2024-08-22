@@ -684,9 +684,9 @@ void GetFileSizeThresholdAndTraceTime(bool &isCpuRaw, uint8_t contentType, uint6
     }
 }
 
-bool PreventWriteFileOverflow(const int &g_outputFileSize, const ssize_t &writeLen, const int &fileSizeThreshold)
+bool PreventWriteFileOverflow(const int &outputFileSize, const ssize_t &writeLen, const int &fileSizeThreshold)
 {
-    if (g_outputFileSize + writeLen + sizeof(TraceFileContentHeader) >= fileSizeThreshold) {
+    if (outputFileSize + writeLen + sizeof(TraceFileContentHeader) >= fileSizeThreshold) {
         HILOG_ERROR(LOG_CORE, "Failed to write, current round write file size exceeds the file size limit.");
         return false;
     }
