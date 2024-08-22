@@ -92,7 +92,6 @@ const int KB_PER_MB = 1024;
 const uint64_t S_TO_NS = 1000000000;
 const int MAX_NEW_TRACE_FILE_LIMIT = 5;
 const int JUDGE_FILE_EXIST = 10;  // Check whether the trace file exists every 10 times.
-const int INT_MAX = 2147483647;
 
 const std::string DEFAULT_OUTPUT_DIR = "/data/log/hitrace/";
 const std::string SNAPSHOT_PREFIX = "trace_";
