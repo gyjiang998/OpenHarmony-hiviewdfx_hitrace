@@ -642,13 +642,7 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
             writeLen += writeRet;
         }
 
-        if (g_outputFileSize + writeLen + sizeof(contentHeader) >= fileSizeThreshold) {
-            HILOG_ERROR(LOG_CORE, "Failed to write, current round write file size exceeds the file size limit.")
-            break;
-        }
-
-        if (writeLen > INT_MAX - BUFFER_SIZE) {
-            HILOG_ERROR(LOG_CORE, "Failed to write, write file length is nearly overflow.")
+        if (!PreventWriteFileOverflow(g_outputFileSize, writeLen, fileSizeThreshold)) {
             break;
         }
 
@@ -688,6 +682,19 @@ void GetFileSizeThresholdAndTraceTime(bool &isCpuRaw, uint8_t contentType, uint6
     if (!g_currentTraceParams.fileSize.empty()) {
         fileSizeThreshold = std::stoi(g_currentTraceParams.fileSize) * KB_PER_MB;
     }
+}
+
+bool PreventWriteFileOverflow(const int &g_outputFileSize, const ssize_t &writeLen, const int &fileSizeThreshold)
+{
+    if (g_outputFileSize + writeLen + sizeof(TraceFileContentHeader) >= fileSizeThreshold) {
+        HILOG_ERROR(LOG_CORE, "Failed to write, current round write file size exceeds the file size limit.");
+        return false;
+    }
+    if (writeLen > INT_MAX - BUFFER_SIZE) {
+        HILOG_ERROR(LOG_CORE, "Failed to write, write file length is nearly overflow.");
+        return false;
+    }
+    return true;
 }
 
 void WriteEventFile(std::string &srcPath, int outFd)
