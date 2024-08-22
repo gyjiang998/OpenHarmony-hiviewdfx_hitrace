@@ -590,10 +590,8 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
         traceStartTime = g_traceStartTime;
         traceEndTime = g_traceEndTime;
     }
-    int fileSizeThreshold = DEFAULT_FILE_SIZE * KB_PER_MB;
-    if (!g_currentTraceParams.fileSize.empty()) {
-        fileSizeThreshold = std::stoi(g_currentTraceParams.fileSize) * KB_PER_MB;
-    }
+    int fileSizeThreshold = (!g_currentTraceParams.fileSize.empty()) ?
+        std::stoi(g_currentTraceParams.fileSize) * KB_PER_MB : DEFAULT_FILE_SIZE * KB_PER_MB;
     while (true) {
         int bytes = 0;
         bool endFlag = false;
