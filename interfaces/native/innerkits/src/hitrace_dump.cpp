@@ -586,8 +586,8 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
     uint64_t traceStartTime = 0;
     uint64_t traceEndTime = std::numeric_limits<uint64_t>::max();
     int fileSizeThreshold = DEFAULT_FILE_SIZE * KB_PER_MB;
-    bool isCpuRaw = contentType >= CONTENT_TYPE_CPU_RAW && contentType < CONTENT_TYPE_HEADER_PAGE;
-    GetFileSizeThresholdAndTraceTime(isCpuRaw, traceStartTime, traceEndTime, fileSizeThreshold);
+    bool isCpuRaw = false;
+    GetFileSizeThresholdAndTraceTime(isCpuRaw, contentType, traceStartTime, traceEndTime, fileSizeThreshold);
     while (true) {
         int bytes = 0;
         bool endFlag = false;
@@ -677,7 +677,10 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
     return true;
 }
 
-void GetFileSizeThresholdAndTraceTime(bool isCpuRaw, uint64_t &traceStartTime, uint64_t &traceEndTime, int &fileSizeThreshold) {
+void GetFileSizeThresholdAndTraceTime(bool &isCpuRaw, uint8_t contentType, uint64_t &traceStartTime,
+                                      uint64_t &traceEndTime, int &fileSizeThreshold)
+{
+    isCpuRaw = contentType >= CONTENT_TYPE_CPU_RAW && contentType < CONTENT_TYPE_HEADER_PAGE;
     if (isCpuRaw) {
         traceStartTime = g_traceStartTime;
         traceEndTime = g_traceEndTime;
