@@ -116,6 +116,17 @@ std::vector<std::pair<std::string, int>> GetTraceFilesTable();
  * Set g_traceFilesTable.
 */
 void SetTraceFilesTable(std::vector<std::pair<std::string, int>>& traceFilesTable);
+
+/**
+ * Get fileSizeThreshold traceStartTime traceEndTime.
+*/
+void GetFileSizeThresholdAndTraceTime(bool &isCpuRaw, uint8_t contentType, uint64_t &traceStartTime,
+                                      uint64_t &traceEndTime, int &fileSizeThreshold);
+
+/**
+ * Prevent g_outputFileSize overflow.
+*/
+bool PreventWriteFileOverflow(const int &outputFileSize, const ssize_t &writeLen, const int &fileSizeThreshold);
 } // Hitrace
 
 }
