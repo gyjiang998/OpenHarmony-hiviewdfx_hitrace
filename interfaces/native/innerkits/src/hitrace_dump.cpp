@@ -585,13 +585,9 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
 
     uint64_t traceStartTime = 0;
     uint64_t traceEndTime = std::numeric_limits<uint64_t>::max();
+    int fileSizeThreshold = DEFAULT_FILE_SIZE * KB_PER_MB;
     bool isCpuRaw = contentType >= CONTENT_TYPE_CPU_RAW && contentType < CONTENT_TYPE_HEADER_PAGE;
-    if (isCpuRaw) {
-        traceStartTime = g_traceStartTime;
-        traceEndTime = g_traceEndTime;
-    }
-    int fileSizeThreshold = (!g_currentTraceParams.fileSize.empty()) ?
-        std::stoi(g_currentTraceParams.fileSize) * KB_PER_MB : DEFAULT_FILE_SIZE * KB_PER_MB;
+    GetFileSizeThresholdAndTraceTime(isCpuRaw, traceStartTime, traceEndTime, fileSizeThreshold);
     while (true) {
         int bytes = 0;
         bool endFlag = false;
@@ -679,6 +675,16 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
     HILOG_INFO(LOG_CORE, "WriteFile end, path: %{public}s, byte: %{public}zd. g_writeFileLimit: %{public}d",
         src.c_str(), writeLen, g_writeFileLimit);
     return true;
+}
+
+void GetFileSizeThresholdAndTraceTime(bool isCpuRaw, uint64_t &traceStartTime, uint64_t &traceEndTime, int &fileSizeThreshold) {
+    if (isCpuRaw) {
+        traceStartTime = g_traceStartTime;
+        traceEndTime = g_traceEndTime;
+    }
+    if (!g_currentTraceParams.fileSize.empty()) {
+        fileSizeThreshold = std::stoi(g_currentTraceParams.fileSize) * KB_PER_MB;
+    }
 }
 
 void WriteEventFile(std::string &srcPath, int outFd)
