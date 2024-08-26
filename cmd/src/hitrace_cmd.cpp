@@ -871,6 +871,11 @@ static void InterruptExit(int signo)
 
 int main(int argc, char **argv)
 {
+    if (!IsDeveloperMode()) {
+        ConsoleLog("error: not in developermode, exit");
+        return -1;
+    }
+
     bool isSuccess = true;
     g_traceCollector = OHOS::HiviewDFX::UCollectClient::TraceCollector::Create();
     if (g_traceCollector == nullptr) {
