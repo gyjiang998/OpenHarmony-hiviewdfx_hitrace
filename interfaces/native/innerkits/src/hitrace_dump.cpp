@@ -784,7 +784,12 @@ bool WriteEventsFormat(int outFd, const std::string &outputFile)
         "events/power_kernel/cpu_idle/format",
         "events/xacct/tracing_mark_write/format",
         "events/ufs/ufshcd_command/format",
-        "events/irq/irq_handler_entry/format"
+        "events/irq/irq_handler_entry/format",
+        "events/irq/irq_handler_exit/format",
+        "events/irq/softirq_entry/format",
+        "events/irq/softirq_exit/format",
+        "events/ipi/ipi_entry/format",
+        "events/ipi/ipi_exit/format"
     };
     for (size_t i = 0; i < priorityTracingCategory.size(); i++) {
         std::string srcPath = g_traceRootPath + priorityTracingCategory[i];
