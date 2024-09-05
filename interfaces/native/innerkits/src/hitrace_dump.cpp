@@ -617,7 +617,7 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
             writeLen += writeRet;
         }
 
-        if (IsWriteFileOverflow(g_outputFileSize, writeLen, fileSizeThreshold)) {
+        if (isCpuRaw && IsWriteFileOverflow(g_outputFileSize, writeLen, fileSizeThreshold)) {
             break;
         }
 
