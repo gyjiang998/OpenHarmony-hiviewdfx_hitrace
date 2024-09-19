@@ -162,11 +162,11 @@ void DelSnapshotTraceFile(const bool deleteSavedFmt, const int keepFileCount)
 /**
  * open trace file aging mechanism
  */
-void DelOldRecordTraceFile(const std::string& fileLimit)
+void DelOldRecordTraceFile(const int& fileLimit)
 {
     size_t traceFileLimit = DEFAULT_TRACE_FILE_LIMIT;
-    if (!fileLimit.empty()) {
-        traceFileLimit = static_cast<size_t>(std::stoi(fileLimit));
+    if (!fileLimit) {
+        traceFileLimit = static_cast<size_t>(fileLimit);
     }
     HILOG_INFO(LOG_CORE, "DelOldRecordTraceFile: activate aging mechanism with file limit %{public}zu", traceFileLimit);
 
@@ -190,15 +190,15 @@ void DelOldRecordTraceFile(const std::string& fileLimit)
     }
 }
 
-void ClearOldTraceFile(std::vector<std::string>& fileLists, const std::string& fileLimit)
+void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimit)
 {
     if (fileLists.size() <= 0) {
         return;
     }
 
     size_t traceFileLimit = DEFAULT_TRACE_FILE_LIMIT;
-    if (!fileLimit.empty()) {
-        traceFileLimit = static_cast<size_t>(std::stoi(fileLimit));
+    if (!fileLimit) {
+        traceFileLimit = static_cast<size_t>(fileLimit);
     }
     HILOG_INFO(LOG_CORE, "ClearOldTraceFile: activate aging mechanism with file limit %{public}zu", traceFileLimit);
 
