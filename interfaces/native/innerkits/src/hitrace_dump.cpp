@@ -1104,6 +1104,7 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
     }
 
     if (g_dumpStatus) {
+        remove(reOutPath.c_str());
         return static_cast<TraceErrorCode>(g_dumpStatus.load());
     }
 
