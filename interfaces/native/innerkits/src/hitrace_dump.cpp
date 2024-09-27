@@ -1108,19 +1108,18 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
         return static_cast<TraceErrorCode>(g_dumpStatus.load());
     }
 
-    if (access(reOutPath.c_str(), F_OK) == 0) {
-        HILOG_INFO(LOG_CORE, "Output: %{public}s.", reOutPath.c_str());
-        struct timeval now = {0, 0};
-        gettimeofday(&now, nullptr);
-        int nowSec = now.tv_sec;
-        SearchFromTable(outputFiles, nowSec);
-        outputFiles.push_back(outputFileName);
-        g_traceFilesTable.push_back({outputFileName, nowSec});
-    } else {
+    if (access(reOutPath.c_str(), F_OK) != 0) {
         HILOG_ERROR(LOG_CORE, "DumpTraceInner: write %{public}s failed.", outputFileName.c_str());
         return TraceErrorCode::WRITE_TRACE_INFO_ERROR;
     }
 
+    HILOG_INFO(LOG_CORE, "Output: %{public}s.", reOutPath.c_str());
+    struct timeval now = {0, 0};
+    gettimeofday(&now, nullptr);
+    int nowSec = now.tv_sec;
+    SearchFromTable(outputFiles, nowSec);
+    outputFiles.push_back(outputFileName);
+    g_traceFilesTable.push_back({outputFileName, nowSec});
     return TraceErrorCode::SUCCESS;
 }
 
