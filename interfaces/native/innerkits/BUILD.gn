@@ -42,7 +42,7 @@ ohos_shared_library("libhitracechain") {
   }
 
   innerapi_tags = [
-    "chipsetsdk_indirect",
+    "chipsetsdk",
     "platformsdk",
   ]
 
