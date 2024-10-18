@@ -27,7 +27,7 @@
 #include <cstdio>
 #include <fcntl.h>
 #include "securec.h"
-
+#include <sys/stat.h>
 #include "hilog/log.h"
 #include "parameters.h"
 #include <gtest/gtest.h>
@@ -47,6 +47,7 @@ namespace {
 const std::string TAG_PROP = "debug.hitrace.tags.enableflags";
 const std::string DEFAULT_OUTPUT_DIR = "/data/log/hitrace/";
 const std::string LOG_DIR = "/data/log/";
+const std::string SAVED_EVENT_FORMAT_PATH = DEFAULT_OUTPUT_DIR + "saved_events_format";
 const int SLEEP_TIME = 10; // sleep 10ms
 
 std::string g_traceRootPath;
@@ -132,6 +133,15 @@ void HitraceDumpTest::SetUpTestCase()
 void HitraceDumpTest::TearDownTestCase()
 {
     /* Close CMD_MODE */
+}
+
+struct stat GetFileCreationTime(const std::string& filePath)
+{
+    struct stat fileStat;
+    if (stat(filePath.c_str(), &fileStat) != 0) {
+        HILOG_ERROR(LOG_CORE, "Error getting file status: %{public}d.", errno);
+    }
+    return fileStat;
 }
 
 /**
@@ -533,6 +543,26 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_009, TestSize.Level0)
 }
 
 /**
+ * @tc.name: DumpForCmdMode_010
+ * @tc.desc: Test saved_events_format regenerate.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForCmdMode_010, TestSize.Level0)
+{
+    std::string args = "tags: sched clockType: boot bufferSize:1024 overwrite: 1";
+    struct stat beforeStat = GetFileCreationTime(SAVED_EVENT_FORMAT_PATH);
+    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    sleep(1);
+    TraceRetInfo ret = DumpTraceOff();
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(ret.outputFiles.size() > 0);
+    struct stat afterStat = GetFileCreationTime(SAVED_EVENT_FORMAT_PATH);
+    ASSERT_TRUE(afterStat.st_ctime != beforeStat.st_ctime);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
  * @tc.name: ParammeterCheck_001
  * @tc.desc: Check parameter after interface call.
  * @tc.type: FUNC
@@ -665,6 +695,23 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_006, TestSize.Level0)
 
     SetSysInitParamTags(123);
     ASSERT_TRUE(SetCheckParam() == false);
+
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_007
+ * @tc.desc: Test TRACE_IS_OCCUPIED.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_007, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+
+    SetSysInitParamTags(123);
+    OHOS::system::SetParameter("debug.hitrace.tags.enableflags", std::to_string(0));
+    ASSERT_TRUE(DumpTrace().errorCode == TraceErrorCode::TRACE_IS_OCCUPIED);
 
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
