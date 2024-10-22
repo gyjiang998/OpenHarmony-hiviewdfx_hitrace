@@ -15,6 +15,7 @@
 
 #include "hitrace_dump.h"
 #include "common_utils.h"
+#include "hitrace_osal.h"
 
 #include <iostream>
 #include <memory>
@@ -26,6 +27,12 @@
 #include <unistd.h>
 #include <cstdio>
 #include <fcntl.h>
+#include <cinttypes>
+#include <ctime>
+#include <dirent.h>
+#include <filesystem>
+#include <sys/file.h>
+#include <sys/stat.h>
 #include "securec.h"
 
 #include "hilog/log.h"
@@ -47,7 +54,10 @@ namespace {
 const std::string TAG_PROP = "debug.hitrace.tags.enableflags";
 const std::string DEFAULT_OUTPUT_DIR = "/data/log/hitrace/";
 const std::string LOG_DIR = "/data/log/";
+const std::string TRACE_SNAPSHOT_PREFIX = "trace_";
+const std::string SAVED_EVENTS_FORMAT_PATH = DEFAULT_OUTPUT_DIR + "saved_events_format";
 const int SLEEP_TIME = 10; // sleep 10ms
+const int BUFFER_SIZE = 255;
 
 std::string g_traceRootPath;
 
@@ -99,6 +109,61 @@ bool RunCmd(const string& cmdstr)
     }
     pclose(fp);
     return true;
+}
+
+bool CountSnapShotTraceFile(int& fileCount)
+{
+    if (access(DEFAULT_OUTPUT_DIR.c_str(), F_OK) != 0) {
+        return false;
+    }
+    DIR* dirPtr = opendir(DEFAULT_OUTPUT_DIR.c_str());
+    if (dirPtr == nullptr) {
+        HILOG_ERROR(LOG_CORE, "Failed to opendir %{public}s.", DEFAULT_OUTPUT_DIR.c_str());
+        return false;
+    }
+    struct dirent* ptr = nullptr;
+    while ((ptr = readdir(dirPtr)) != nullptr) {
+        if (ptr->d_type == DT_REG) {
+            std::string name = std::string(ptr->d_name);
+            if (name.compare(0, TRACE_SNAPSHOT_PREFIX.size(), TRACE_SNAPSHOT_PREFIX) != 0) {
+                continue;
+            }
+        }
+    }
+    return true;
+}
+
+int hasProcessWithName(const std::string& name)
+{
+    std::array<char, BUFFER_SIZE> buffer;
+    std::unique_ptr<FILE, decltype(&pclose)> pipe(popen("ps -ef", "r"), pclose);
+    if (!pipe) {
+        HILOG_ERROR(LOG_CORE, "Error: run command failed.");
+        return -1;
+    }
+    while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr) {
+        std::string line(buffer.data());
+        size_t found = line.rfind(name);
+        if (found != std::string::npos && (found == line.length() - name.length() ||
+            line[found + name.length()] == ' ')) {
+                return 1;
+            }
+    }
+    return 0;
+}
+
+struct stat GetFileCreationTime(const std::string& filePath)
+{
+    struct stat fileStat;
+    if (stat(filePath.c_str(), &fileStat) != 0) {
+        HILOG_ERROR(LOG_CORE, "Error getting file status: %{public}d.", errno);
+    }
+    return fileStat;
+}
+
+bool IsRootVersion()
+{
+    return OHOS::system::GetBoolParameter("const.debuggable", false);
 }
 
 class HitraceDumpTest : public testing::Test {
@@ -319,6 +384,25 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_005, TestSize.Level0)
 }
 
 /**
+ * @tc.name: DumpTraceTest_006
+ * @tc.desc: Test DumpTrace(int maxDuration) for check process is recycled.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpTraceTest_006, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    for (int i = 0; i < 10; i++) {
+        int maxDuration = 1;
+        TraceRetInfo ret = DumpTrace(maxDuration);
+        ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+        sleep(1);
+        ASSERT_TRUE(hasProcessWithName("HitraceDump") == 0);
+    }
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
  * @tc.name: DumpForServiceMode_001
  * @tc.desc: The correct usage of grasping trace in SERVICE_MODE.
  * @tc.type: FUNC
@@ -331,6 +415,161 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_001, TestSize.Level0)
     TraceRetInfo ret = DumpTrace();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_002
+ * @tc.desc: Verify if files can be returned as expected in Service_MODE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_002, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(access(DEFAULT_OUTPUT_DIR.c_str(), F_OK) == 0) << "/data/log/hitrace not exists.";
+
+    struct timeval now = {0, 0};
+    gettimeofday(&now, nullptr);
+    int nowSec = now.tv_sec;
+    int nowUsec = now.tv_usec;
+    nowSec--;
+    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
+        + "_" + std::to_string(nowUsec) + ".sys";
+    ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
+    HILOG_INFO(LOG_CORE, "outputFileName: %{public}s", outputFileName.c_str());
+    AddPair2Table(outputFileName, nowSec);
+
+    TraceRetInfo ret = DumpTrace();
+    // Remove outputFileName in g_hitraceFilesTable
+    EraseFile(outputFileName);
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(TraverseFiles(ret.outputFiles, outputFileName)) << "file created by user is not exists.";
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_003
+ * @tc.desc: Verify if files can be deleted in Service_MODE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_003, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(access(DEFAULT_OUTPUT_DIR.c_str(), F_OK) == 0) << "/data/log/hitrace not exists.";
+
+    struct timeval now = {0, 0};
+    gettimeofday(&now, nullptr);
+    int nowSec = now.tv_sec;
+    int nowUsec = now.tv_usec;
+    nowSec = nowSec - 1900;
+    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
+        + "_" + std::to_string(nowUsec) + ".sys";
+    ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
+    HILOG_INFO(LOG_CORE, "outputFileName: %{public}s", outputFileName.c_str());
+    AddPair2Table(outputFileName, nowSec);
+
+    TraceRetInfo ret = DumpTrace();
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+    ASSERT_FALSE(TraverseFiles(ret.outputFiles, outputFileName))
+        << "Returned files that should have been deleted half an hour ago.";
+    ASSERT_TRUE(access(outputFileName.c_str(), F_OK) < 0) << "The file was not deleted half an hour ago";
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_004
+ * @tc.desc: Invalid parameter verification in CMD_MODE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_004, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups;
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::TAG_ERROR);
+
+    const std::vector<std::string> tagGroups1 = {"scene_performance1"};
+    ASSERT_TRUE(OpenTrace(tagGroups1) == TraceErrorCode::TAG_ERROR);
+    ASSERT_TRUE(DumpTrace().errorCode == TraceErrorCode::CALL_ERROR);
+
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_005
+ * @tc.desc: Enable the service mode in CMD_MODE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_005, TestSize.Level0)
+{
+    std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
+    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
+
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::CALL_ERROR);
+
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::CALL_ERROR);
+
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_006
+ * @tc.desc: Invalid parameter verification in CMD_MODE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_006, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(access(DEFAULT_OUTPUT_DIR.c_str(), F_OK) == 0) << "/data/log/hitrace not exists.";
+
+    SetSysInitParamTags(123);
+    ASSERT_TRUE(SetCheckParam() == false);
+
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_007
+ * @tc.desc: File aging and deletion function in SERVICE_MODE with commerical version.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_007, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    int fileCount = 0;
+    for (int i = 0; i < 25; i++) {
+        TraceRetInfo ret = DumpTrace();
+        ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+        sleep(1);
+    }
+    if (!IsRootVersion()) {
+        ASSERT_TRUE(CountSnapShotTraceFile(fileCount));
+        ASSERT_TRUE(fileCount > 0 && fileCount <= 20);
+    }
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_008
+ * @tc.desc: Test TRACE_IS_OCCUPIED.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_008, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+
+    SetSysInitParamTags(123);
+    OHOS::system::SetParameter("debug.hitrace.tags.enableflags", std::to_string(0));
+    ASSERT_TRUE(DumpTrace().errorCode == TraceErrorCode::TRACE_IS_OCCUPIED);
+
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
@@ -533,6 +772,26 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_009, TestSize.Level0)
 }
 
 /**
+ * @tc.name: DumpForCmdMode_010
+ * @tc.desc: Test saved_events_format regenerate.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForCmdMode_010, TestSize.Level0)
+{
+    std::string args = "tags: sched clockType: boot bufferSize:1024 overwrite: 1";
+    struct stat beforeStat = GetFileCreationTime(SAVED_EVENTS_FORMAT_PATH);
+    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    sleep(1);
+    TraceRetInfo ret = DumpTraceOff();
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(ret.outputFiles.size() > 0);
+    struct stat afterStat = GetFileCreationTime(SAVED_EVENTS_FORMAT_PATH);
+    ASSERT_TRUE(afterStat.st_ctime != beforeStat.st_ctime);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
  * @tc.name: ParammeterCheck_001
  * @tc.desc: Check parameter after interface call.
  * @tc.type: FUNC
@@ -551,122 +810,6 @@ HWTEST_F(HitraceDumpTest, ParammeterCheck_001, TestSize.Level0)
     // ckeck Property("debug.hitrace.tags.enableflags")
     uint64_t closeTags = OHOS::system::GetUintParameter<uint64_t>(TAG_PROP, 0);
     ASSERT_TRUE(closeTags == 0);
-}
-
-/**
- * @tc.name: DumpForServiceMode_002
- * @tc.desc: Verify if files can be returned as expected in Service_MODE.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpForServiceMode_002, TestSize.Level0)
-{
-    const std::vector<std::string> tagGroups = {"scene_performance"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(access(DEFAULT_OUTPUT_DIR.c_str(), F_OK) == 0) << "/data/log/hitrace not exists.";
-
-    struct timeval now = {0, 0};
-    gettimeofday(&now, nullptr);
-    int nowSec = now.tv_sec;
-    int nowUsec = now.tv_usec;
-    nowSec--;
-    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
-        + "_" + std::to_string(nowUsec) + ".sys";
-    ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
-    HILOG_INFO(LOG_CORE, "outputFileName: %{public}s", outputFileName.c_str());
-    AddPair2Table(outputFileName, nowSec);
-
-    TraceRetInfo ret = DumpTrace();
-    // Remove outputFileName in g_hitraceFilesTable
-    EraseFile(outputFileName);
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(TraverseFiles(ret.outputFiles, outputFileName)) << "file created by user is not exists.";
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
-
-/**
- * @tc.name: DumpForServiceMode_003
- * @tc.desc: Verify if files can be deleted in Service_MODE.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpForServiceMode_003, TestSize.Level0)
-{
-    const std::vector<std::string> tagGroups = {"scene_performance"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(access(DEFAULT_OUTPUT_DIR.c_str(), F_OK) == 0) << "/data/log/hitrace not exists.";
-
-    struct timeval now = {0, 0};
-    gettimeofday(&now, nullptr);
-    int nowSec = now.tv_sec;
-    int nowUsec = now.tv_usec;
-    nowSec = nowSec - 1900;
-    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
-        + "_" + std::to_string(nowUsec) + ".sys";
-    ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
-    HILOG_INFO(LOG_CORE, "outputFileName: %{public}s", outputFileName.c_str());
-    AddPair2Table(outputFileName, nowSec);
-
-    TraceRetInfo ret = DumpTrace();
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
-    ASSERT_FALSE(TraverseFiles(ret.outputFiles, outputFileName))
-        << "Returned files that should have been deleted half an hour ago.";
-    ASSERT_TRUE(access(outputFileName.c_str(), F_OK) < 0) << "The file was not deleted half an hour ago";
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
-
-/**
- * @tc.name: DumpForServiceMode_004
- * @tc.desc: Invalid parameter verification in CMD_MODE.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpForServiceMode_004, TestSize.Level0)
-{
-    const std::vector<std::string> tagGroups;
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::TAG_ERROR);
-
-    const std::vector<std::string> tagGroups1 = {"scene_performance1"};
-    ASSERT_TRUE(OpenTrace(tagGroups1) == TraceErrorCode::TAG_ERROR);
-    ASSERT_TRUE(DumpTrace().errorCode == TraceErrorCode::CALL_ERROR);
-
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
-
-/**
- * @tc.name: DumpForServiceMode_005
- * @tc.desc: Enable the service mode in CMD_MODE.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpForServiceMode_005, TestSize.Level0)
-{
-    std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
-    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
-
-    const std::vector<std::string> tagGroups = {"scene_performance"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::CALL_ERROR);
-
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::CALL_ERROR);
-
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
-
-/**
- * @tc.name: DumpForServiceMode_006
- * @tc.desc: Invalid parameter verification in CMD_MODE.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpForServiceMode_006, TestSize.Level0)
-{
-    const std::vector<std::string> tagGroups = {"scene_performance"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(access(DEFAULT_OUTPUT_DIR.c_str(), F_OK) == 0) << "/data/log/hitrace not exists.";
-
-    SetSysInitParamTags(123);
-    ASSERT_TRUE(SetCheckParam() == false);
-
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
 /**
