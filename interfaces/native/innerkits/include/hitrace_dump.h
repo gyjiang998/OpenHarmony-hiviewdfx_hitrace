@@ -25,16 +25,17 @@ namespace Hitrace {
 
 enum TraceErrorCode : uint8_t {
     SUCCESS = 0,
-    TRACE_NOT_SUPPORTED = 1,
+    TRACE_MARKER_ERROR = 1,
     TRACE_IS_OCCUPIED = 2,
     TAG_ERROR = 3,
     FILE_ERROR = 4,
     WRITE_TRACE_INFO_ERROR = 5,
-    CALL_ERROR = 6,
+    TRACE_STATUS_ERROR = 6,
     OUT_OF_TIME = 7,
     INVALID_PARAM = 8,
-    SYSTEM_ERROR = 253,
-    UNKNOWN_ERROR = 254,
+    PIPE_ERROR = 252,
+    EPOLL_ERROR = 253,
+    SYSINFO_READ_FAILURE = 254,
     UNSET = 255,
 };
 

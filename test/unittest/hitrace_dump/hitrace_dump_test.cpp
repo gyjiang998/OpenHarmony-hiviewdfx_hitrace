@@ -202,7 +202,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_002, TestSize.Level0)
 
     int maxDuration = -1;
     TraceRetInfo ret = DumpTrace(maxDuration);
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::TRACE_STATUS_ERROR);
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
@@ -258,14 +258,14 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_004, TestSize.Level0)
     traceEndTime = 10; // 1970-01-01 08:00:10
     int maxDuration = -1;
     ret = DumpTrace(maxDuration, traceEndTime);
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::TRACE_STATUS_ERROR);
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     traceEndTime = static_cast<uint64_t>(std::time(nullptr)) + 10; // current time + 10 seconds
     maxDuration = -1;
     ret = DumpTrace(maxDuration, traceEndTime);
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::TRACE_STATUS_ERROR);
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
@@ -404,7 +404,7 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_004, TestSize.Level0)
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
 
     const std::vector<std::string> tagGroups = {"scene_performance"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::TRACE_STATUS_ERROR);
 
     ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
@@ -434,8 +434,8 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_005, TestSize.Level0)
     const std::vector<std::string> tagGroups = {"scene_performance"};
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
-    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::CALL_ERROR);
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::TRACE_STATUS_ERROR);
+    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::TRACE_STATUS_ERROR);
 
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
@@ -625,7 +625,7 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_004, TestSize.Level0)
 
     const std::vector<std::string> tagGroups1 = {"scene_performance1"};
     ASSERT_TRUE(OpenTrace(tagGroups1) == TraceErrorCode::TAG_ERROR);
-    ASSERT_TRUE(DumpTrace().errorCode == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(DumpTrace().errorCode == TraceErrorCode::TRACE_STATUS_ERROR);
 
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
@@ -641,13 +641,13 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_005, TestSize.Level0)
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
 
     const std::vector<std::string> tagGroups = {"scene_performance"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::TRACE_STATUS_ERROR);
 
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
 
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::CALL_ERROR);
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::TRACE_STATUS_ERROR);
 
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
