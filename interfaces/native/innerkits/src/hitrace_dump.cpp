@@ -1075,7 +1075,7 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
     int pipefd[2];
     if (pipe(pipefd) == -1) {
         HILOG_ERROR(LOG_CORE, "pipe creation error.");
-        return TraceErrorCode::SYSTEM_ERROR;
+        return TraceErrorCode::PIPE_ERROR;
     }
 
     std::string outputFileName = GenerateTraceFileName();
@@ -1107,7 +1107,7 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
     }
 
     if (!EpollWaitforChildProcess(pid, pipefd[0])) {
-        return TraceErrorCode::SYSTEM_ERROR;
+        return TraceErrorCode::EPOLL_ERROR;
     }
 
     if (g_dumpStatus) {
@@ -1369,13 +1369,13 @@ TraceMode GetTraceMode()
 TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups)
 {
     if (g_traceMode != CLOSE) {
-        HILOG_ERROR(LOG_CORE, "OpenTrace: CALL_ERROR, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
-        return CALL_ERROR;
+        HILOG_ERROR(LOG_CORE, "OpenTrace: TRACE_STATUS_ERROR, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
+        return TRACE_STATUS_ERROR;
     }
     std::lock_guard<std::mutex> lock(g_traceMutex);
     if (!IsTraceMounted()) {
-        HILOG_ERROR(LOG_CORE, "OpenTrace: TRACE_NOT_SUPPORTED.");
-        return TRACE_NOT_SUPPORTED;
+        HILOG_ERROR(LOG_CORE, "OpenTrace: TRACE_MARKER_ERROR.");
+        return TRACE_MARKER_ERROR;
     }
 
     std::map<std::string, TagCategory> allTags;
@@ -1415,13 +1415,13 @@ TraceErrorCode OpenTrace(const std::string &args)
 {
     std::lock_guard<std::mutex> lock(g_traceMutex);
     if (g_traceMode != CLOSE) {
-        HILOG_ERROR(LOG_CORE, "OpenTrace: CALL_ERROR, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
-        return CALL_ERROR;
+        HILOG_ERROR(LOG_CORE, "OpenTrace: TRACE_STATUS_ERROR, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
+        return TRACE_STATUS_ERROR;
     }
 
     if (!IsTraceMounted()) {
-        HILOG_ERROR(LOG_CORE, "Hitrace OpenTrace: TRACE_NOT_SUPPORTED.");
-        return TRACE_NOT_SUPPORTED;
+        HILOG_ERROR(LOG_CORE, "Hitrace OpenTrace: TRACE_MARKER_ERROR.");
+        return TRACE_MARKER_ERROR;
     }
 
     std::map<std::string, TagCategory> allTags;
@@ -1452,8 +1452,8 @@ TraceRetInfo DumpTrace()
     TraceRetInfo ret;
     HILOG_INFO(LOG_CORE, "DumpTrace start.");
     if (g_traceMode != SERVICE_MODE) {
-        HILOG_ERROR(LOG_CORE, "DumpTrace: CALL_ERROR, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
-        ret.errorCode = CALL_ERROR;
+        HILOG_ERROR(LOG_CORE, "DumpTrace: TRACE_STATUS_ERROR, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
+        ret.errorCode = TRACE_STATUS_ERROR;
         return ret;
     }
 
@@ -1478,7 +1478,7 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t traceEndTime)
     TraceRetInfo ret;
     if (maxDuration < 0) {
         HILOG_ERROR(LOG_CORE, "DumpTrace: Illegal input.");
-        ret.errorCode = CALL_ERROR;
+        ret.errorCode = TRACE_STATUS_ERROR;
         return ret;
     }
     {
@@ -1494,7 +1494,7 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t traceEndTime)
             struct sysinfo info;
             if (sysinfo(&info) != 0) {
                 HILOG_ERROR(LOG_CORE, "Get system info failed.");
-                ret.errorCode = UNKNOWN_ERROR;
+                ret.errorCode = SYSINFO_READ_FAILURE;
                 return ret;
             }
             std::time_t boot_time = now - info.uptime;
@@ -1528,13 +1528,14 @@ TraceErrorCode DumpTraceOn()
     std::lock_guard<std::mutex> lock(g_traceMutex);
     // check current trace status
     if (g_traceMode != CMD_MODE) {
-        HILOG_ERROR(LOG_CORE, "DumpTraceOn: CALL_ERROR, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
-        return CALL_ERROR;
+        HILOG_ERROR(LOG_CORE, "DumpTraceOn: TRACE_STATUS_ERROR, g_traceMode:%{public}d.",
+            static_cast<int>(g_traceMode));
+        return TRACE_STATUS_ERROR;
     }
 
     if (!g_dumpEnd) {
-        HILOG_ERROR(LOG_CORE, "DumpTraceOn: CALL_ERROR, record trace is dumping now.");
-        return CALL_ERROR;
+        HILOG_ERROR(LOG_CORE, "DumpTraceOn: TRACE_STATUS_ERROR, record trace is dumping now.");
+        return TRACE_STATUS_ERROR;
     }
 
     // start task thread
@@ -1556,7 +1557,7 @@ TraceRetInfo DumpTraceOff()
     if (g_traceMode != CMD_MODE) {
         HILOG_ERROR(LOG_CORE, "DumpTraceOff: The current state is %{public}d, data exception.",
             static_cast<int>(g_traceMode));
-        ret.errorCode = CALL_ERROR;
+        ret.errorCode = TRACE_STATUS_ERROR;
         ret.outputFiles = g_outputFilesForCmd;
         return ret;
     }
