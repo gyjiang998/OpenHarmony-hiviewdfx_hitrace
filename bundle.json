@@ -37,6 +37,7 @@
         "zlib"
       ]
     },
+    
     "build": {
       "sub_component": [
         "//base/hiviewdfx/hitrace/interfaces/native/innerkits:hitrace_dump",
