@@ -39,10 +39,6 @@
 #include "securec.h"
 #include "trace_utils.h"
 
-using namespace std;
-using namespace OHOS::HiviewDFX::HitraceOsal;
-using OHOS::HiviewDFX::HiLog;
-
 #define UNEXPECTANTLY(exp) (__builtin_expect(!!(exp), false))
 
 namespace OHOS {
@@ -460,7 +456,7 @@ bool CheckPage(uint8_t contentType, uint8_t *page)
     const int pageThreshold = PAGE_SIZE / 2;
 
     // Check raw_trace page size.
-    if (contentType >= CONTENT_TYPE_CPU_RAW && !IsHmKernel()) {
+    if (contentType >= CONTENT_TYPE_CPU_RAW && !HitraceOsal::IsHmKernel()) {
         PageHeader *pageHeader = reinterpret_cast<PageHeader*>(&page);
         if (pageHeader->size < static_cast<uint64_t>(pageThreshold)) {
             return false;
@@ -759,7 +755,7 @@ bool WriteEventsFormat(int outFd, const std::string &outputFile)
 
 bool WriteHeaderPage(int outFd, const std::string &outputFile)
 {
-    if (IsHmKernel()) {
+    if (HitraceOsal::IsHmKernel()) {
         return true;
     }
     std::string headerPagePath = GetFilePath("events/header_page");
@@ -768,7 +764,7 @@ bool WriteHeaderPage(int outFd, const std::string &outputFile)
 
 bool WritePrintkFormats(int outFd, const std::string &outputFile)
 {
-    if (IsHmKernel()) {
+    if (HitraceOsal::IsHmKernel()) {
         return true;
     }
     std::string printkFormatPath = GetFilePath("printk_formats");
@@ -778,7 +774,7 @@ bool WritePrintkFormats(int outFd, const std::string &outputFile)
 bool WriteKallsyms(int outFd)
 {
     /* not implement in hmkernel */
-    if (IsHmKernel()) {
+    if (HitraceOsal::IsHmKernel()) {
         return true;
     }
     /* not implement in linux */
@@ -821,7 +817,7 @@ bool WriteCpuRawInner(int outFd, const std::string &outputFile)
 
 bool WriteCpuRaw(int outFd, const std::string &outputFile)
 {
-    if (!IsHmKernel()) {
+    if (!HitraceOsal::IsHmKernel()) {
         return WriteCpuRawInner(outFd, outputFile);
     } else {
         return HmWriteCpuRawInner(outFd, outputFile);
@@ -878,7 +874,7 @@ bool DumpTraceLoop(const std::string &outputFileName, bool isLimited)
     struct TraceFileHeader header;
     GetArchWordSize(header);
     GetCpuNums(header);
-    if (IsHmKernel()) {
+    if (HitraceOsal::IsHmKernel()) {
         header.fileType = HM_FILE_RAW_TRACE;
     }
     do {
@@ -902,6 +898,7 @@ bool DumpTraceLoop(const std::string &outputFileName, bool isLimited)
         if (!GenerateNewFile(outFd, outPath)) {
             HILOG_INFO(LOG_CORE, "DumpTraceLoop access file:%{public}s failed, errno: %{public}d.",
                 outPath.c_str(), errno);
+            close(outFd);
             return false;
         }
     } while (g_needGenerateNewTraceFile);
@@ -940,7 +937,7 @@ void ProcessDumpTask()
     }
 
     while (g_dumpFlag) {
-        if (!IsRootVersion()) {
+        if (!HitraceOsal::IsRootVersion()) {
             ClearOldTraceFile(g_outputFilesForCmd, g_currentTraceParams.fileLimit);
         }
         // Generate file name
@@ -989,7 +986,7 @@ bool ReadRawTrace(std::string &outputFileName)
     struct TraceFileHeader header;
     GetArchWordSize(header);
     GetCpuNums(header);
-    if (IsHmKernel()) {
+    if (HitraceOsal::IsHmKernel()) {
         header.fileType = HM_FILE_RAW_TRACE;
     }
     write(outFd, reinterpret_cast<char*>(&header), sizeof(header));
@@ -1101,7 +1098,7 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
         if (ReadRawTrace(reOutPath)) {
             g_dumpStatus = TraceErrorCode::SUCCESS;
         }
-        if (!IsRootVersion()) {
+        if (!HitraceOsal::IsRootVersion()) {
             DelSnapshotTraceFile(false, SNAPSHOT_FILE_MAX_COUNT);
         }
         HILOG_DEBUG(LOG_CORE, "%{public}s exit.", processName.c_str());
@@ -1245,7 +1242,7 @@ TraceErrorCode HandleServiceTraceOpen(const std::vector<std::string> &tagGroups,
     TraceParams serviceTraceParams;
     serviceTraceParams.tagGroups = tagGroups;
     serviceTraceParams.bufferSize = std::to_string(DEFAULT_BUFFER_SIZE);
-    if (IsHmKernel()) {
+    if (HitraceOsal::IsHmKernel()) {
         serviceTraceParams.bufferSize = std::to_string(HM_DEFAULT_BUFFER_SIZE);
     }
     serviceTraceParams.clockType = "boot";
@@ -1403,7 +1400,7 @@ TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups)
     g_traceMode = SERVICE_MODE;
 
     DelSnapshotTraceFile();
-    if (!IsHmKernel() && !g_serviceThreadIsStart) {
+    if (!HitraceOsal::IsHmKernel() && !g_serviceThreadIsStart) {
         // open SERVICE_MODE monitor thread
         auto it = []() {
             MonitorServiceTask();
