@@ -22,17 +22,14 @@
 namespace OHOS {
 namespace HiviewDFX {
 namespace Hitrace {
-#undef LOG_DOMAIN
-#define LOG_DOMAIN 0xD002D33
-
-#undef LOG_TAG
-#define LOG_TAG "HitraceInfo"
-
 std::string GenerateTraceFileName(bool isSnapshot = true);
 void DelSnapshotTraceFile(const bool deleteSavedFmt = true, const int keepFileCount = 0);
 void DelOldRecordTraceFile(const int& fileLimit);
 void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimit);
 void DelSavedEventsFormat();
+std::string ConvertSecTimeStamp2UTCStr(const uint64_t timestamp);
+std::string ConvertBootNano2UTCStr(const uint64_t bootNano);
+void WriteTraceOutOfTimeTips(const int fd, const bool isBootNano, const uint64_t startTime, const uint64_t endTime);
 } // namespace HiTrace
 } // namespace HiviewDFX
 } // namespace OHOS

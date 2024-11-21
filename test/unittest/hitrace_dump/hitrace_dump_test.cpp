@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023 Huawei Device Co., Ltd.
+ * Copyright (C) 2023-2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,43 +13,63 @@
  * limitations under the License.
  */
 
-#include "hitrace_dump.h"
-#include "common_utils.h"
-
-#include <iostream>
-#include <memory>
-#include <fstream>
-#include <string>
-#include <vector>
-#include <map>
-
-#include <unistd.h>
 #include <cstdio>
 #include <fcntl.h>
-#include "securec.h"
-
-#include "hilog/log.h"
-#include "parameters.h"
+#include <fstream>
 #include <gtest/gtest.h>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <unistd.h>
+#include <vector>
 
-using namespace OHOS::HiviewDFX::Hitrace;
+#include "common_utils.h"
+#include "hitrace_dump.h"
+#include "parameters.h"
+#include "securec.h"
+#include "trace_utils.h"
+
+namespace OHOS {
+namespace HiviewDFX {
+namespace Hitrace {
 using namespace testing::ext;
-using OHOS::HiviewDFX::HiLog;
-
-namespace {
-
-#undef LOG_DOMAIN
-#define LOG_DOMAIN 0xD002D33
-
-#undef LOG_TAG
-#define LOG_TAG "HitraceTest"
 
 const std::string TAG_PROP = "debug.hitrace.tags.enableflags";
 const std::string DEFAULT_OUTPUT_DIR = "/data/log/hitrace/";
 const std::string LOG_DIR = "/data/log/";
 const int SLEEP_TIME = 10; // sleep 10ms
-
 std::string g_traceRootPath;
+
+class HitraceDumpTest : public testing::Test {
+public:
+    static void SetUpTestCase(void);
+    static void TearDownTestCase(void);
+    void SetUp();
+    void TearDown() {}
+};
+
+void HitraceDumpTest::SetUp()
+{
+    CloseTrace();
+}
+
+void HitraceDumpTest::SetUpTestCase()
+{
+    const std::string debugfsDir = "/sys/kernel/debug/tracing/";
+    const std::string tracefsDir = "/sys/kernel/tracing/";
+    if (access((debugfsDir + "trace_marker").c_str(), F_OK) != -1) {
+        g_traceRootPath = debugfsDir;
+    } else if (access((tracefsDir + "trace_marker").c_str(), F_OK) != -1) {
+        g_traceRootPath = tracefsDir;
+    } else {
+        GTEST_LOG_(ERROR) << "Error: Finding trace folder failed.";
+    }
+}
+
+void HitraceDumpTest::TearDownTestCase()
+{
+}
 
 void AddPair2Table(std::string outputFileName, int nowSec)
 {
@@ -86,7 +106,7 @@ bool TraverseFiles(std::vector<std::string> files, std::string outputFileName)
     bool isExists = false;
     for (std::vector<std::string>::iterator iter = files.begin(); iter != files.end(); iter++) {
         isExists |= (strcmp(iter->c_str(), outputFileName.c_str()) == 0);
-        HILOG_INFO(LOG_CORE, "ret.outputFile%{public}d: %{public}s", i++, iter->c_str());
+        GTEST_LOG_(INFO) << "ret.outputFile" << i++ << ": " << iter->c_str();
     }
     return isExists;
 }
@@ -101,37 +121,33 @@ bool RunCmd(const string& cmdstr)
     return true;
 }
 
-class HitraceDumpTest : public testing::Test {
-public:
-    static void SetUpTestCase(void);
-    static void TearDownTestCase(void);
-    void SetUp();
-    void TearDown() {}
-};
-
-void HitraceDumpTest::SetUp()
+bool IsContainKeyWords(const std::string& filename, const std::vector<std::string>& keywords)
 {
-    CloseTrace();
-}
-
-void HitraceDumpTest::SetUpTestCase()
-{
-    const std::string debugfsDir = "/sys/kernel/debug/tracing/";
-    const std::string tracefsDir = "/sys/kernel/tracing/";
-    if (access((debugfsDir + "trace_marker").c_str(), F_OK) != -1) {
-        g_traceRootPath = debugfsDir;
-    } else if (access((tracefsDir + "trace_marker").c_str(), F_OK) != -1) {
-        g_traceRootPath = tracefsDir;
-    } else {
-        HILOG_ERROR(LOG_CORE, "Error: Finding trace folder failed.");
+    std::ifstream file(filename);
+    if (!file.is_open()) {
+        GTEST_LOG_(ERROR) << "Failed to open the file.";
+        return false;
     }
 
-    /* Open CMD_MODE */
-}
+    std::string line;
+    int checkCnt = 0;
+    int maxReadLine = 10; // 10 : max read line count
+    for (auto& keyword : keywords) {
+        do {
+            if (!std::getline(file, line)) {
+                GTEST_LOG_(ERROR) << "Failed to read line from file, no match [" << keyword << "]";
+                file.close();
+                return false;
+            }
+            if (line.find(keyword) != std::string::npos) {
+                checkCnt++;
+                break;
+            }
+        } while (maxReadLine--);
+    }
 
-void HitraceDumpTest::TearDownTestCase()
-{
-    /* Close CMD_MODE */
+    file.close();
+    return checkCnt == keywords.size();
 }
 
 /**
@@ -240,12 +256,14 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_003, TestSize.Level0)
 HWTEST_F(HitraceDumpTest, DumpTraceTest_004, TestSize.Level0)
 {
     const std::vector<std::string> tagGroups = {"default"};
-
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    uint64_t traceEndTime = 1;
+    uint64_t traceEndTime = 1; // 1970-01-01 08:00:01
     TraceRetInfo ret = DumpTrace(0, traceEndTime);
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::OUT_OF_TIME);
-    ASSERT_TRUE(ret.outputFiles.empty());
+    ASSERT_EQ(ret.outputFiles.size(), 1);
+    GTEST_LOG_(INFO) << "return trace file name: " << ret.outputFiles[0];
+    ASSERT_TRUE(IsContainKeyWords(ret.outputFiles[0],
+        { "Tips: Collects trace data", "[ 1970-01-01 08:00:00 , 1970-01-01 08:00:01 ]"}));
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
@@ -269,22 +287,6 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_004, TestSize.Level0)
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    traceEndTime = 10;
-    maxDuration = 10;
-    ret = DumpTrace(maxDuration, traceEndTime);
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::OUT_OF_TIME);
-    ASSERT_TRUE(ret.outputFiles.empty());
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    traceEndTime = static_cast<uint64_t>(std::time(nullptr)) + 100; // current time + 100 seconds
-    maxDuration = 10;
-    ret = DumpTrace(maxDuration, traceEndTime);
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::OUT_OF_TIME);
-    ASSERT_TRUE(ret.outputFiles.empty());
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     traceEndTime = static_cast<uint64_t>(std::time(nullptr)) + 1; // current time + 1 seconds
     maxDuration = 10;
     ret = DumpTrace(maxDuration, traceEndTime);
@@ -301,20 +303,51 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_005, TestSize.Level0)
 {
     const std::vector<std::string> tagGroups = {"default"};
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    sleep(2);
-    uint64_t traceEndTime = static_cast<uint64_t>(std::time(nullptr)) - 20; // current time - 20 seconds
-    TraceRetInfo ret = DumpTrace(0, traceEndTime);
+    uint64_t traceEndTime = 10;
+    int maxDuration = 10;
+    TraceRetInfo ret = DumpTrace(maxDuration, traceEndTime);
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::OUT_OF_TIME);
-    ASSERT_TRUE(ret.outputFiles.empty());
+    ASSERT_EQ(ret.outputFiles.size(), 1);
+    GTEST_LOG_(INFO) << "return trace file name: " << ret.outputFiles[0];
+    ASSERT_TRUE(IsContainKeyWords(ret.outputFiles[0],
+        { "Tips: Collects trace data", "[ 1970-01-01 08:00:00 , 1970-01-01 08:00:10 ]"}));
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    traceEndTime = static_cast<uint64_t>(std::time(nullptr)) + 100; // current time + 100 seconds
+    maxDuration = 10;
+    ret = DumpTrace(maxDuration, traceEndTime);
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::OUT_OF_TIME);
+    ASSERT_EQ(ret.outputFiles.size(), 1);
+    GTEST_LOG_(INFO) << "return trace file name: " << ret.outputFiles[0];
+    std::string targetDurationStr = "Collection Duration: [ " + ConvertSecTimeStamp2UTCStr(traceEndTime - 10) + " , " +
+        ConvertSecTimeStamp2UTCStr(traceEndTime + 1) + " ]";
+    ASSERT_TRUE(IsContainKeyWords(ret.outputFiles[0], { "Tips: Collects trace data", targetDurationStr}));
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     sleep(2);
     traceEndTime = static_cast<uint64_t>(std::time(nullptr)) - 20; // current time - 20 seconds
-    int maxDuration = 10;
+    ret = DumpTrace(0, traceEndTime);
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::OUT_OF_TIME);
+    ASSERT_EQ(ret.outputFiles.size(), 1);
+    GTEST_LOG_(INFO) << "return trace file name: " << ret.outputFiles[0];
+    targetDurationStr = "Collection Duration: [ " + ConvertBootNano2UTCStr(0) + " , " +
+        ConvertSecTimeStamp2UTCStr(traceEndTime + 1) + " ]";
+    ASSERT_TRUE(IsContainKeyWords(ret.outputFiles[0], { "Tips: Collects trace data", targetDurationStr}));
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    sleep(2);
+    traceEndTime = static_cast<uint64_t>(std::time(nullptr)) - 20; // current time - 20 seconds
+    maxDuration = 10;
     ret = DumpTrace(maxDuration, traceEndTime);
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::OUT_OF_TIME);
-    ASSERT_TRUE(ret.outputFiles.empty());
+    ASSERT_EQ(ret.outputFiles.size(), 1);
+    GTEST_LOG_(INFO) << "return trace file name: " << ret.outputFiles[0];
+    targetDurationStr = "Collection Duration: [ " + ConvertSecTimeStamp2UTCStr(traceEndTime - maxDuration) + " , " +
+        ConvertSecTimeStamp2UTCStr(traceEndTime + 1) + " ]";
+    ASSERT_TRUE(IsContainKeyWords(ret.outputFiles[0], { "Tips: Collects trace data", targetDurationStr}));
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
@@ -329,7 +362,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_006, TestSize.Level0)
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     sleep(2);
     uint64_t traceEndTime = static_cast<uint64_t>(std::time(nullptr)); // current time
-    
+
     TraceRetInfo ret = DumpTrace(INT_MAX, traceEndTime);
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(!ret.outputFiles.empty());
@@ -385,10 +418,10 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_002, TestSize.Level0)
     int nowSec = now.tv_sec;
     int nowUsec = now.tv_usec;
     nowSec--;
-    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
-        + "_" + std::to_string(nowUsec) + ".sys";
+    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec) + "_" +
+        std::to_string(nowUsec) + ".sys";
     ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
-    HILOG_INFO(LOG_CORE, "outputFileName: %{public}s", outputFileName.c_str());
+    GTEST_LOG_(INFO) << "outputFileName: " << outputFileName;
     AddPair2Table(outputFileName, nowSec);
 
     TraceRetInfo ret = DumpTrace();
@@ -415,16 +448,16 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_003, TestSize.Level0)
     int nowSec = now.tv_sec;
     int nowUsec = now.tv_usec;
     nowSec = nowSec - 1900;
-    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec)
-        + "_" + std::to_string(nowUsec) + ".sys";
+    std::string outputFileName = DEFAULT_OUTPUT_DIR + "trace_" + std::to_string(nowSec) + "_" +
+        std::to_string(nowUsec) + ".sys";
     ASSERT_TRUE(CreateFile(outputFileName)) << "create log file failed.";
-    HILOG_INFO(LOG_CORE, "outputFileName: %{public}s", outputFileName.c_str());
+    GTEST_LOG_(INFO) << "outputFileName: " << outputFileName;
     AddPair2Table(outputFileName, nowSec);
 
     TraceRetInfo ret = DumpTrace();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
-    ASSERT_FALSE(TraverseFiles(ret.outputFiles, outputFileName))
-        << "Returned files that should have been deleted half an hour ago.";
+    ASSERT_FALSE(TraverseFiles(ret.outputFiles, outputFileName)) <<
+        "Returned files that should have been deleted half an hour ago.";
     ASSERT_TRUE(access(outputFileName.c_str(), F_OK) < 0) << "The file was not deleted half an hour ago";
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
@@ -648,9 +681,9 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_008, TestSize.Level0)
 
     ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
     if (remove(filePathName.c_str()) == 0) {
-        HILOG_INFO(LOG_CORE, "Delete mylongtrace.sys success.");
+        GTEST_LOG_(INFO) << "Delete mylongtrace.sys success.";
     } else {
-        HILOG_ERROR(LOG_CORE, "Delete mylongtrace.sys failed.");
+        GTEST_LOG_(WARNING) << "Delete mylongtrace.sys failed.";
     }
     sleep(SLEEP_TIME);
 
@@ -697,7 +730,7 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_010, TestSize.Level0)
 
     pid_t pid = fork();
     if (pid < 0) {
-        HILOG_ERROR(LOG_CORE, "fork error.");
+        FAIL() << "fork error.";
     } else if (pid == 0) {
         ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::WRONG_TRACE_MODE);
         _exit(EXIT_SUCCESS);
@@ -725,7 +758,7 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_011, TestSize.Level0)
 
     pid_t pid = fork();
     if (pid < 0) {
-        HILOG_ERROR(LOG_CORE, "fork error.");
+        FAIL() << "fork error.";
     } else if (pid == 0) {
         ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::WRONG_TRACE_MODE);
         _exit(EXIT_SUCCESS);
@@ -853,4 +886,6 @@ HWTEST_F(HitraceDumpTest, CommonUtils_006, TestSize.Level0)
     CanonicalizeSpecPath(nullptr);
     MarkClockSync("/sys/kernel/debug/tracing/test_trace_marker");
 }
-} // namespace
+} // Hitrace
+} // HiviewDFX
+} // OHOS

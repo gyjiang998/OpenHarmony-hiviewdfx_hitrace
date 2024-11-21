@@ -795,6 +795,9 @@ bool HmWriteCpuRawInner(int outFd, const std::string &outputFile)
 
     if (g_dumpStatus) {
         HILOG_ERROR(LOG_CORE, "HmWriteCpuRawInner failed, errno: %{public}d.", static_cast<int>(g_dumpStatus.load()));
+        if (g_dumpStatus.load() == OUT_OF_TIME) {
+            WriteTraceOutOfTimeTips(outFd, true, g_traceStartTime, g_traceEndTime);
+        }
         return false;
     }
 
@@ -813,6 +816,9 @@ bool WriteCpuRawInner(int outFd, const std::string &outputFile)
     }
     if (g_dumpStatus) {
         HILOG_ERROR(LOG_CORE, "WriteCpuRawInner failed, errno: %{public}d.", static_cast<int>(g_dumpStatus.load()));
+        if (g_dumpStatus.load() == OUT_OF_TIME) {
+            WriteTraceOutOfTimeTips(outFd, true, g_traceStartTime, g_traceEndTime);
+        }
         return false;
     }
     return true;
@@ -1116,11 +1122,8 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
     }
 
     if (g_dumpStatus) {
-        if (remove(reOutPath.c_str()) == 0) {
-            HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s success.", reOutPath.c_str());
-        } else {
-            HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s failed.", reOutPath.c_str());
-        }
+        // attention: current branch is only for out of time status now.
+        outputFiles.push_back(outputFileName);
         return static_cast<TraceErrorCode>(g_dumpStatus.load());
     }
 
@@ -1511,6 +1514,17 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t traceEndTime)
                     "DumpTrace: traceEndTime:(%{public}" PRIu64 ") is earlier than boot_time:(%{public}" PRIu64 ").",
                     traceEndTime, static_cast<uint64_t>(boot_time));
                 ret.errorCode = OUT_OF_TIME;
+                std::string outputFileName = GenerateTraceFileName();
+                int outFd = open(outputFileName.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644 : -rw-r--r--
+                if (outFd < 0) {
+                    return ret;
+                }
+                uint64_t traceStartTime = 0;
+                if (maxDuration > 0 && traceEndTime > static_cast<uint64_t>(maxDuration)) {
+                    traceStartTime = traceEndTime - static_cast<uint64_t>(maxDuration);
+                }
+                WriteTraceOutOfTimeTips(outFd, false, traceStartTime, traceEndTime);
+                ret.outputFiles.emplace_back(outputFileName);
                 return ret;
             }
             g_inputMaxDuration = maxDuration ? maxDuration + 1 : 0; // for precision tolerance
