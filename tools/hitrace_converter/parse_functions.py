@@ -870,4 +870,5 @@ PRINT_FMT_THERMAL_POWER_ALLOCATOR: parse_thermal_power_allocator,
 PRINT_FMT_PRINT: parse_print,
 PRINT_FMT_TRACING_MARK_WRITE: parse_tracing_mark_write,
 PRINT_FMT_XACCT_TRACING_MARK_WRITE: parse_xacct_tracing_mark_write
+#新增适配解析
 }
