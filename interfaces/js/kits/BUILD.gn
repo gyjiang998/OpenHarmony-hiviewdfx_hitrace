@@ -19,7 +19,6 @@ group("hitrace_napi") {
     deps += [
       "napi:hitracechain_napi",
       "napi:hitracemeter_napi",
-      "napi/bytrace_napi:bytrace",
     ]
   }
 }
