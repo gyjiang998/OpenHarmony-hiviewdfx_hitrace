@@ -111,8 +111,12 @@ ohos_shared_library("hitrace_dump") {
     "src/hitrace_dump.cpp",
   ]
 
-  if (hitrace_double_tracebuffer_size) {
-    defines = [ "DOUBLE_TRACEBUFFER_ENABLE" ]
+  if (hitrace_pc_tracebuffer_size) {
+    defines = [ "PC_TRACEBUFFER_ENABLE" ]
+  }
+
+  if (hitrace_watch_tracebuffer_size) {
+    defines = [ "WATCH_TRACEBUFFER_ENABLE" ]
   }
 
   deps = [
