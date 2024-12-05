@@ -15,16 +15,26 @@
 
 #include "trace_utils.h"
 
+#include <chrono>
 #include <cinttypes>
 #include <ctime>
 #include <dirent.h>
 #include <fcntl.h>
 #include <filesystem>
+#include <iomanip>
+#include <sstream>
 #include <sys/file.h>
+#include <sys/sysinfo.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "hilog/log.h"
+
+#undef LOG_DOMAIN
+#define LOG_DOMAIN 0xD002D33
+
+#undef LOG_TAG
+#define LOG_TAG "HitraceInfo"
 
 namespace OHOS {
 namespace HiviewDFX {
@@ -35,6 +45,7 @@ const std::string TRACE_EVENT_FORMT = "saved_events_format";
 const std::string TRACE_SNAPSHOT_PREFIX = "trace_";
 const std::string TRACE_RECORDING_PREFIX = "record_trace_";
 const size_t DEFAULT_TRACE_FILE_LIMIT = 15;
+const uint64_t S_TO_NS = 1000000000;
 
 struct FileWithTime {
     std::string filename;
@@ -229,6 +240,52 @@ void DelSavedEventsFormat()
     } else {
         HILOG_ERROR(LOG_CORE, "Delete saved_events_format failed.");
     }
+}
+
+std::string ConvertSecTimeStamp2UTCStr(const uint64_t timestamp)
+{
+    time_t seconds = static_cast<time_t>(timestamp);
+    struct tm *ptm = std::localtime(&seconds);
+    std::stringstream ss;
+    ss << std::put_time(ptm, "%Y-%m-%d %H:%M:%S");
+    return ss.str();
+}
+
+std::string ConvertBootNano2UTCStr(const uint64_t bootNano)
+{
+    std::time_t now = std::time(nullptr);
+    struct sysinfo info;
+    if (sysinfo(&info) != 0) {
+        HILOG_ERROR(LOG_CORE, "Get system info failed.");
+        return "Unknown";
+    }
+    std::time_t bootTm = now - info.uptime;
+    return ConvertSecTimeStamp2UTCStr(bootNano / S_TO_NS + bootTm);
+}
+
+void WriteTraceOutOfTimeTips(const int fd, const bool isBootNano, const uint64_t startTime, const uint64_t endTime)
+{
+    if (fd <= 2) { // 2 : STDERR_FILENO
+        HILOG_ERROR(LOG_CORE, "WriteTraceOutOfTimeTips fd illegal.");
+        return;
+    }
+    if (lseek(fd, 0, SEEK_SET) == -1) {
+        HILOG_ERROR(LOG_CORE, "WriteTraceOutOfTimeTips lseek error");
+        return;
+    }
+    if (ftruncate(fd, 0) == -1) {
+        HILOG_ERROR(LOG_CORE, "WriteTraceOutOfTimeTips truncate file error");
+        return;
+    }
+
+    const std::string outOfTimeTips = "Tips: Collects trace data that is triggered too late "
+        "to be read from the current kernel trace buffer for the required interval.\n";
+    TEMP_FAILURE_RETRY(write(fd, outOfTimeTips.c_str(), outOfTimeTips.size()));
+
+    std::string startTimeFmt = isBootNano ? ConvertBootNano2UTCStr(startTime) : ConvertSecTimeStamp2UTCStr(startTime);
+    std::string endTimeFmt = isBootNano ? ConvertBootNano2UTCStr(endTime) : ConvertSecTimeStamp2UTCStr(endTime);
+    std::string targetDurationStr = "Collection Duration: [ " + startTimeFmt + " , " + endTimeFmt + " ]\n";
+    TEMP_FAILURE_RETRY(write(fd, targetDurationStr.c_str(), targetDurationStr.size()));
 }
 } // namespace Hitrace
 } // namespace HiviewDFX
