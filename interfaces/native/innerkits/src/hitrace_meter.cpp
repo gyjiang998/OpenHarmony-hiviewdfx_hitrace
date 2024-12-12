@@ -28,13 +28,13 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <unordered_map>
 #include <vector>
 #include <string>
 
 #include "securec.h"
 #include "hilog/log.h"
 #include "param/sys_param.h"
-#include "parameter.h"
 #include "parameters.h"
 #include "hitrace_meter.h"
 #include "hitrace/tracechain.h"
@@ -69,11 +69,14 @@ const std::string KEY_RO_DEBUGGABLE = "ro.debuggable";
 const std::string KEY_PREFIX = "debug.hitrace.app_";
 const std::string SANDBOX_PATH = "/data/storage/el2/log/";
 const std::string PHYSICAL_PATH = "/data/app/el2/100/log/";
+const std::string SEPARATOR_CUSTOM_ARGS = "&&";
+const std::string SEPARATOR_CUSTOM_CATEGORY = "##";
 
 constexpr int VAR_NAME_MAX_SIZE = 400;
 constexpr int NAME_NORMAL_LEN = 512;
 constexpr int BUFFER_LEN = 640;
 constexpr int HITRACEID_LEN = 64;
+constexpr size_t RECORD_SIZE_MAX = 512;
 
 static const int PID_BUF_SIZE = 6;
 static char g_pid[PID_BUF_SIZE];
@@ -99,6 +102,31 @@ std::recursive_mutex g_appTraceMutex;
 
 static char g_markTypes[5] = {'B', 'E', 'S', 'F', 'C'};
 enum MarkerType { MARKER_BEGIN, MARKER_END, MARKER_ASYNC_BEGIN, MARKER_ASYNC_END, MARKER_INT, MARKER_MAX };
+
+static char g_traceLevel[4] = {'D', 'I', 'C', 'M'};
+
+static const std::unordered_map<uint64_t, const char* const> hitraceTags = {
+    {HITRACE_TAG_DRM, "06"}, {HITRACE_TAG_SECURITY, "07"}, {HITRACE_TAG_CLOUD_FILE, "08"},
+    {HITRACE_TAG_ANIMATION, "09"}, {HITRACE_TAG_PUSH, "10"}, {HITRACE_TAG_VIRSE, "11"},
+    {HITRACE_TAG_MUSL, "12"}, {HITRACE_TAG_FFRT, "13"}, {HITRACE_TAG_CLOUD, "14"},
+    {HITRACE_TAG_DEV_AUTH, "15"}, {HITRACE_TAG_COMMONLIBRARY, "16"}, {HITRACE_TAG_HDCD, "17"},
+    {HITRACE_TAG_HDF, "18"}, {HITRACE_TAG_USB, "19"}, {HITRACE_TAG_INTERCONNECTION, "20"},
+    {HITRACE_TAG_DLP_CREDENTIAL, "21"}, {HITRACE_TAG_ACCESS_CONTROL, "22"}, {HITRACE_TAG_NET, "23"},
+    {HITRACE_TAG_NWEB, "24"}, {HITRACE_TAG_HUKS, "25"}, {HITRACE_TAG_USERIAM, "26"},
+    {HITRACE_TAG_DISTRIBUTED_AUDIO, "27"}, {HITRACE_TAG_DLSM, "28"}, {HITRACE_TAG_FILEMANAGEMENT, "29"},
+    {HITRACE_TAG_OHOS, "30"}, {HITRACE_TAG_ABILITY_MANAGER, "31"}, {HITRACE_TAG_ZCAMERA, "32"},
+    {HITRACE_TAG_ZMEDIA, "33"}, {HITRACE_TAG_ZIMAGE, "34"}, {HITRACE_TAG_ZAUDIO, "35"},
+    {HITRACE_TAG_DISTRIBUTEDDATA, "36"}, {HITRACE_TAG_MDFS, "37"}, {HITRACE_TAG_GRAPHIC_AGP, "38"},
+    {HITRACE_TAG_ACE, "39"}, {HITRACE_TAG_NOTIFICATION, "40"}, {HITRACE_TAG_MISC, "41"},
+    {HITRACE_TAG_MULTIMODALINPUT, "42"}, {HITRACE_TAG_SENSORS, "43"}, {HITRACE_TAG_MSDP, "44"},
+    {HITRACE_TAG_DSOFTBUS, "45"}, {HITRACE_TAG_RPC, "46"}, {HITRACE_TAG_ARK, "47"},
+    {HITRACE_TAG_WINDOW_MANAGER, "48"}, {HITRACE_TAG_ACCOUNT_MANAGER, "49"}, {HITRACE_TAG_DISTRIBUTED_SCREEN, "50"},
+    {HITRACE_TAG_DISTRIBUTED_CAMERA, "51"}, {HITRACE_TAG_DISTRIBUTED_HARDWARE_FWK, "52"},
+    {HITRACE_TAG_GLOBAL_RESMGR, "53"}, {HITRACE_TAG_DEVICE_MANAGER, "54"}, {HITRACE_TAG_SAMGR, "55"},
+    {HITRACE_TAG_POWER, "56"}, {HITRACE_TAG_DISTRIBUTED_SCHEDULE, "57"}, {HITRACE_TAG_DEVICE_PROFILE, "58"},
+    {HITRACE_TAG_DISTRIBUTED_INPUT, "59"}, {HITRACE_TAG_BLUETOOTH, "60"},
+    {HITRACE_TAG_ACCESSIBILITY_MANAGER, "61"}, {HITRACE_TAG_APP, "62"}
+};
 
 const uint64_t VALID_TAGS = HITRACE_TAG_FFRT | HITRACE_TAG_COMMONLIBRARY | HITRACE_TAG_HDF | HITRACE_TAG_NET |
     HITRACE_TAG_NWEB | HITRACE_TAG_DISTRIBUTED_AUDIO | HITRACE_TAG_FILEMANAGEMENT | HITRACE_TAG_OHOS |
@@ -143,14 +171,14 @@ inline void UpdateSysParamTags()
         CreateCacheHandle();
         return;
     }
-    const char *paramValue = CachedParameterGetChanged(g_cachedHandle, &changed);
+    const char* paramValue = CachedParameterGetChanged(g_cachedHandle, &changed);
     if (UNEXPECTANTLY(changed == 1) && paramValue != nullptr) {
         uint64_t tags = 0;
         tags = strtoull(paramValue, nullptr, 0);
         g_tagsProperty = (tags | HITRACE_TAG_ALWAYS) & HITRACE_TAG_VALID_MASK;
     }
     int appPidChanged = 0;
-    const char *paramPid = CachedParameterGetChanged(g_appPidCachedHandle, &appPidChanged);
+    const char* paramPid = CachedParameterGetChanged(g_appPidCachedHandle, &appPidChanged);
     if (UNEXPECTANTLY(appPidChanged == 1) && paramPid != nullptr) {
         g_appTagMatchPid = strtoll(paramPid, nullptr, 0);
     }
@@ -241,7 +269,7 @@ void WriteToTraceMarker(const char* buf, const int count)
     }
 }
 
-void AddTraceMarkerLarge(const std::string& name, MarkerType type, const int64_t value)
+[[maybe_unused]] void AddTraceMarkerLarge(const std::string& name, MarkerType type, const int64_t value)
 {
     std::string record;
     record += g_markTypes[type];
@@ -589,11 +617,31 @@ void WriteAppTrace(MarkerType type, const std::string& name, const int64_t value
     }
 }
 
-void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& name, const int64_t value,
-    const HiTraceIdStruct* hiTraceIdStruct = nullptr)
+size_t InitTraceRecord(const char markType, const HiTraceOutputLevel& level, const std::string& name,
+    int64_t value, char (&record)[RECORD_SIZE_MAX])
 {
+    HiTraceId hiTraceId = HiTraceChain::GetId();
+    bool isHiTraceIdValid = hiTraceId.IsValid();
+    if (isHiTraceIdValid) {
+        return snprintf_s(record, sizeof(record), sizeof(record) - 1, "%c|%s|H:[%llx,%llx,%llx]#%s %lld %c",
+                            markType, g_pid, hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
+                            name.c_str(), value, g_traceLevel[level]);
+    } else {
+        return snprintf_s(record, sizeof(record), sizeof(record) - 1, "%c|%s|H:%s %lld %c",
+                            markType, g_pid, name.c_str(), value, g_traceLevel[level]);
+    }
+}
+
+bool PrepareTraceMarker(HiTraceOutputLevel& level, const uint64_t tag) {
+    if (tag & HITRACE_TAG_COMMERCIAL) {
+        level = HITRACE_LEVEL_COMMERCIAL;
+    }
+    // TODO: 获取系统参数
+    if (level < HITRACE_LEVEL_DEBUG) {
+        return false;
+    }
     if (UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
-        return;
+        return false;
     }
     // attention: if appspawn encounters a crash exception, we should reload pid.
     if (UNEXPECTANTLY(g_needReloadPid && !g_pidHasReload)) {
@@ -602,50 +650,245 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
     if (UNEXPECTANTLY(!g_isHitraceMeterInit)) {
         struct timespec ts = { 0, 0 };
         if (clock_gettime(CLOCK_MONOTONIC, &ts) == -1 || ts.tv_sec < 25) { // 25 : register after boot 25s
-            return;
+            return false;
         }
         std::call_once(g_onceFlag, OpenTraceMarkerFile);
     }
     UpdateSysParamTags();
+    return true;
+}
+
+void ParseTagBits(const uint64_t& tag, char (&record)[RECORD_SIZE_MAX], size_t& bytes) {
+    constexpr int bitStrLength = 2;
+    auto it = hitraceTags.find(tag & (~HITRACE_TAG_COMMERCIAL));
+    if (EXPECTANTLY(it != hitraceTags.end())) {
+        strncat_s(record, RECORD_SIZE_MAX, it->second, bitStrLength);
+        bytes += bitStrLength;
+    } else {
+        for (auto& [hitraceTag, bitStr] : hitraceTags) {
+            if ((tag & hitraceTag) != 0) {
+                strncat_s(record, RECORD_SIZE_MAX, bitStr, bitStrLength);
+                bytes += bitStrLength;
+            }
+        }
+    }
+}
+
+void AppendCustomInfoToRecord(const std::string& info, const std::string& separator,
+    const size_t limit, char (&record)[RECORD_SIZE_MAX], size_t& bytes)
+{
+    if (!info.empty()) {
+        const size_t separatorSize = 2;
+        strncat_s(record, RECORD_SIZE_MAX, separator.c_str(), separator.length());
+        bytes += separatorSize;
+        const size_t limitSize = std::min(info.size(), limit);
+        strncat_s(record, RECORD_SIZE_MAX, info.c_str(), limitSize);
+        bytes += limitSize;
+    }
+}
+
+void AddTraceBeginMarker(HiTraceOutputLevel level, const uint64_t tag, const std::string& name,
+    const std::string& customArgs, const HiTraceIdStruct* hiTraceIdStruct = nullptr)
+
+{
+    if (UNEXPECTANTLY(!PrepareTraceMarker(level, tag))) {
+        return;
+    }
+
     if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
         if (tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != std::stoi(g_pid)) {
             return;
         }
-        // record fomart: "type|pid|name value".
-        char buf[BUFFER_LEN] = {0};
-        int len = name.length();
-        if (EXPECTANTLY(len <= NAME_NORMAL_LEN)) {
-            HiTraceId hiTraceId = (hiTraceIdStruct == nullptr) ? HiTraceChain::GetId() : HiTraceId(*hiTraceIdStruct);
-            bool isHiTraceIdValid = hiTraceId.IsValid();
-            int bytes = 0;
-            if (type == MARKER_BEGIN) {
-                bytes = isHiTraceIdValid ? snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "B|%s|H:[%llx,%llx,%llx]#%s ", g_pid, hiTraceId.GetChainId(),
-                    hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), name.c_str())
-                    : snprintf_s(buf, sizeof(buf), sizeof(buf) - 1, "B|%s|H:%s ", g_pid, name.c_str());
-            } else if (type == MARKER_END) {
-                bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1, "E|%s|", g_pid);
-            } else {
-                char marktypestr = g_markTypes[type];
-                bytes = isHiTraceIdValid ? snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "%c|%s|H:[%llx,%llx,%llx]#%s %lld", marktypestr, g_pid,
-                    hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), name.c_str(), value)
-                    : snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
-                    "%c|%s|H:%s %lld", marktypestr, g_pid, name.c_str(), value);
-            }
-            WriteToTraceMarker(buf, bytes);
-        } else if (EXPECTANTLY(len < BUFFER_LEN)) {
-            AddTraceMarkerLarge(name, type, value);
+
+        char record[RECORD_SIZE_MAX] = {0};
+        size_t bytes = 0;
+        HiTraceId hiTraceId = (hiTraceIdStruct == nullptr) ? HiTraceChain::GetId() : HiTraceId(*hiTraceIdStruct);
+        bool isHiTraceIdValid = hiTraceId.IsValid();
+        if (isHiTraceIdValid) {
+            bytes = snprintf_s(record, sizeof(record), sizeof(record) - 1, "B|%s|H:[%llx,%llx,%llx]#%s %c",
+                               g_pid, hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
+                               name.c_str(), g_traceLevel[level]);
+        } else {
+            bytes = snprintf_s(record, sizeof(record), sizeof(record) - 1, "B|%s|H:%s %c",
+                               g_pid, name.c_str(), g_traceLevel[level]);
+
         }
+        ParseTagBits(tag, record, bytes);
+        size_t argsSizelimit = static_cast<size_t>(RECORD_SIZE_MAX - bytes - 1);
+        AppendCustomInfoToRecord(customArgs, SEPARATOR_CUSTOM_ARGS, argsSizelimit, record, bytes);
+        record[bytes] = ' ';
+        bytes++;
+        record[bytes] = '\0';
+
+        WriteToTraceMarker(record, bytes);
     }
     auto appTagload = g_appTag.load();
 #ifdef HITRACE_UNITTEST
     appTagload = HITRACE_TAG_APP;
 #endif
     if (UNEXPECTANTLY(appTagload != HITRACE_TAG_NOT_READY) && g_appFd != -1) {
-        WriteAppTrace(type, name, value);
+        WriteAppTrace(MARKER_BEGIN, name, 0);
     }
 }
+
+void AddTraceEndMarker(HiTraceOutputLevel level, uint64_t tag)
+{
+    if (!PrepareTraceMarker(level, tag)) {
+        return;
+    }
+
+    if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
+        if (tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != std::stoi(g_pid)) {
+            return;
+        }
+
+        char record[RECORD_SIZE_MAX] = {0};
+        size_t bytes = 0;
+        bytes = snprintf_s(record, sizeof(record), sizeof(record) - 1, "E|%s| %c", g_pid, g_traceLevel[level]);
+        ParseTagBits(tag, record, bytes);
+
+        WriteToTraceMarker(record, bytes);
+    }
+    auto appTagload = g_appTag.load();
+#ifdef HITRACE_UNITTEST
+    appTagload = HITRACE_TAG_APP;
+#endif
+    if (UNEXPECTANTLY(appTagload != HITRACE_TAG_NOT_READY) && g_appFd != -1) {
+        WriteAppTrace(MARKER_END, "", 0);
+    }
+}
+
+void AddTraceAsyncBeginMarker(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId,
+    const std::string& customCategory, const std::string& customArgs)
+{
+    if (!PrepareTraceMarker(level, tag)) {
+        return;
+    }
+
+    if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
+        if (tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != std::stoi(g_pid)) {
+            return;
+        }
+
+        char record[RECORD_SIZE_MAX] = {0};
+        size_t bytes = InitTraceRecord(g_markTypes[MARKER_ASYNC_BEGIN], level, name, taskId, record);
+        ParseTagBits(tag, record, bytes);
+        constexpr size_t categorySizeLimit = 64;
+        AppendCustomInfoToRecord(customCategory, SEPARATOR_CUSTOM_CATEGORY, categorySizeLimit, record, bytes);
+        size_t argsSizelimit = static_cast<size_t>(RECORD_SIZE_MAX - bytes - 1);
+        AppendCustomInfoToRecord(customArgs, SEPARATOR_CUSTOM_ARGS, argsSizelimit, record, bytes);
+
+        WriteToTraceMarker(record, bytes);
+    }
+    auto appTagload = g_appTag.load();
+#ifdef HITRACE_UNITTEST
+    appTagload = HITRACE_TAG_APP;
+#endif
+    if (UNEXPECTANTLY(appTagload != HITRACE_TAG_NOT_READY) && g_appFd != -1) {
+        WriteAppTrace(MARKER_ASYNC_BEGIN, name, 0);
+    }
+}
+
+void AddTraceAsyncEndMarker(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId)
+{
+    if (!PrepareTraceMarker(level, tag)) {
+        return;
+    }
+
+    if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
+        if (tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != std::stoi(g_pid)) {
+            return;
+        }
+
+        char record[RECORD_SIZE_MAX] = {0};
+        size_t bytes = InitTraceRecord(g_markTypes[MARKER_ASYNC_END], level, name, taskId, record);
+        ParseTagBits(tag, record, bytes);
+
+        WriteToTraceMarker(record, bytes);
+    }
+    auto appTagload = g_appTag.load();
+#ifdef HITRACE_UNITTEST
+    appTagload = HITRACE_TAG_APP;
+#endif
+    if (UNEXPECTANTLY(appTagload != HITRACE_TAG_NOT_READY) && g_appFd != -1) {
+        WriteAppTrace(MARKER_ASYNC_END, name, 0);
+    }
+}
+
+void AddTraceCountMarker(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int64_t count)
+{
+    if (!PrepareTraceMarker(level, tag)) {
+        return;
+    }
+
+    if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
+        if (tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != std::stoi(g_pid)) {
+            return;
+        }
+
+        char record[RECORD_SIZE_MAX] = {0};
+        size_t bytes = InitTraceRecord(g_markTypes[MARKER_INT], level, name, count, record);
+        ParseTagBits(tag, record, bytes);
+
+        WriteToTraceMarker(record, bytes);
+    }
+    auto appTagload = g_appTag.load();
+#ifdef HITRACE_UNITTEST
+    appTagload = HITRACE_TAG_APP;
+#endif
+    if (UNEXPECTANTLY(appTagload != HITRACE_TAG_NOT_READY) && g_appFd != -1) {
+        WriteAppTrace(MARKER_INT, name, 0);
+    }
+}
+
+// void AddHitraceMeterMarker(MarkerType type, HiTraceOutputLevel level, uint64_t tag,
+//     const std::string& name, const int64_t value, const std::string& customCategory,
+//     const std::string& customArgs, const HiTraceIdStruct* hiTraceIdStruct = nullptr)
+// {
+//     if (!PrepareTraceMarker(level, tag)) {
+//         return;
+//     }
+
+//     if (UNEXPECTANTLY(g_tagsProperty & tag) && g_markerFd != -1) {
+//         if (tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != std::stoi(g_pid)) {
+//             return;
+//         }
+
+//         char record[RECORD_SIZE_MAX] = {0};
+//         size_t bytes = 0;
+//         HiTraceId hiTraceId = (hiTraceIdStruct == nullptr) ? HiTraceChain::GetId() : HiTraceId(*hiTraceIdStruct);
+//         bool isHiTraceIdValid = hiTraceId.IsValid();
+//         if (type == MARKER_BEGIN) {
+//             if (isHiTraceIdValid) {
+//                 bytes = snprintf_s(record, sizeof(record), sizeof(record) - 1, "B|%s|H:[%llx,%llx,%llx]#%s %c",
+//                                    g_pid, hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
+//                                    name.c_str(), g_traceLevel[level]);
+//             } else {
+//                 bytes = snprintf_s(record, sizeof(record), sizeof(record) - 1, "B|%s|H:%s %c",
+//                                    g_pid, name.c_str(), g_traceLevel[level]);
+//             }
+//         } else if (type == MARKER_END) {
+//             bytes = snprintf_s(record, sizeof(record), sizeof(record) - 1, "E|%s| %c", g_pid, g_traceLevel[level]);
+//         } else {
+//             bytes = InitTraceRecord(g_markTypes[type], level, name, value, record);
+//         }
+
+//         ParseTagBits(tag, record, bytes);
+//         constexpr size_t categorySizeLimit = 64;
+//         AppendCustomInfoToRecord(customCategory, SEPARATOR_CUSTOM_CATEGORY, categorySizeLimit, record, bytes);
+//         size_t argsSizelimit = static_cast<size_t>(RECORD_SIZE_MAX - bytes - 1);
+//         AppendCustomInfoToRecord(customArgs, SEPARATOR_CUSTOM_ARGS, argsSizelimit, record, bytes);
+
+//         WriteToTraceMarker(record, bytes);
+//     }
+//     auto appTagload = g_appTag.load();
+// #ifdef HITRACE_UNITTEST
+//     appTagload = HITRACE_TAG_APP;
+// #endif
+//     if (UNEXPECTANTLY(appTagload != HITRACE_TAG_NOT_READY) && g_appFd != -1) {
+//         WriteAppTrace(MARKER_INT, name, 0);
+//     }
+// }
 }; // namespace
 
 #ifdef HITRACE_UNITTEST
@@ -684,9 +927,9 @@ void SetAddTraceMarkerLarge(const std::string& name, const int64_t value)
     AddTraceMarkerLarge(name, MARKER_BEGIN, value);
 }
 
-void SetAddHitraceMeterMarker(uint64_t label, const std::string& value)
+void SetAddHitraceMeterMarker(uint64_t tag, const std::string& name)
 {
-    AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, name, "");
 }
 
 void SetWriteToTraceMarker(const char* buf, const int count)
@@ -769,29 +1012,34 @@ void SetTraceDisabled(bool disable)
     g_isHitraceMeterDisabled = disable;
 }
 
-void StartTraceWrapper(uint64_t label, const char *value)
+void StartTraceWrapper(uint64_t tag, const char* name)
 {
-    std::string traceValue = value;
-    StartTrace(label, traceValue);
+    std::string traceName = name;
+    StartTrace(tag, traceName);
 }
 
-void StartTrace(uint64_t label, const std::string& value, float limit UNUSED_PARAM)
+void StartTrace(uint64_t tag, const std::string& name, float limit UNUSED_PARAM)
 {
-    AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, name, "");
 }
 
-void StartTraceDebug(bool isDebug, uint64_t label, const std::string& value, float limit UNUSED_PARAM)
+void StartTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, const std::string& customArgs)
+{
+    AddTraceBeginMarker(level, tag, name, customArgs);
+}
+
+void StartTraceDebug(bool isDebug, uint64_t tag, const std::string& name, float limit UNUSED_PARAM)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, name, "");
 }
 
-void StartTraceArgs(uint64_t label, const char *fmt, ...)
+void StartTraceArgs(uint64_t tag, const char* fmt, ...)
 {
     UpdateSysParamTags();
-    if (!(label & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
+    if (!(tag & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     char name[VAR_NAME_MAX_SIZE] = { 0 };
@@ -803,13 +1051,13 @@ void StartTraceArgs(uint64_t label, const char *fmt, ...)
         HILOG_ERROR(LOG_CORE, "vsnprintf_s failed: %{public}d, name: %{public}s", errno, fmt);
         return;
     }
-    AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, name, "");
 }
 
-void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...)
+void StartTraceArgsDebug(bool isDebug, uint64_t tag, const char* fmt, ...)
 {
     UpdateSysParamTags();
-    if (!isDebug || !(label & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
+    if (!isDebug || !(tag & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     char name[VAR_NAME_MAX_SIZE] = { 0 };
@@ -822,51 +1070,62 @@ void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...)
         HILOG_ERROR(LOG_CORE, "vsnprintf_s failed: %{public}d, name: %{public}s", errno, fmt);
         return;
     }
-    AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, name, "");
 }
 
-void FinishTrace(uint64_t label)
+void FinishTrace(uint64_t tag)
 {
-    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
+    AddTraceEndMarker(HITRACE_LEVEL_INFO, tag);
 }
 
-void FinishTraceDebug(bool isDebug, uint64_t label)
+void FinishTraceEx(HiTraceOutputLevel level, uint64_t tag)
+{
+    AddTraceEndMarker(level, tag);
+}
+
+void FinishTraceDebug(bool isDebug, uint64_t tag)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
+    AddTraceEndMarker(HITRACE_LEVEL_INFO, tag);
 }
 
-void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, float limit UNUSED_PARAM)
+void StartAsyncTrace(uint64_t tag, const std::string& name, int32_t taskId, float limit UNUSED_PARAM)
 {
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, value, taskId);
+    AddTraceAsyncBeginMarker(HITRACE_LEVEL_INFO, tag, name, taskId, "", "");
 }
 
-void StartAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId)
+void StartAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId,
+    const std::string& customCategory, const std::string& customArgs)
 {
-    std::string traceValue = value;
-    StartAsyncTrace(label, traceValue, taskId);
+    AddTraceAsyncBeginMarker(level, tag, name, taskId, customCategory, customArgs);
 }
 
-void StartTraceChain(uint64_t label, const struct HiTraceIdStruct* hiTraceId, const char *value)
+void StartAsyncTraceWrapper(uint64_t tag, const char* name, int32_t taskId)
 {
-    AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0, hiTraceId);
+    std::string traceName = name;
+    StartAsyncTrace(tag, traceName, taskId);
 }
 
-void StartAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId,
+void StartTraceChain(uint64_t tag, const struct HiTraceIdStruct* hiTraceId, const char* name)
+{
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, name, "", hiTraceId);
+}
+
+void StartAsyncTraceDebug(bool isDebug, uint64_t tag, const std::string& name, int32_t taskId,
     float limit UNUSED_PARAM)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, value, taskId);
+    AddTraceAsyncBeginMarker(HITRACE_LEVEL_INFO, tag, name, taskId, "", "");
 }
 
-void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
+void StartAsyncTraceArgs(uint64_t tag, int32_t taskId, const char* fmt, ...)
 {
     UpdateSysParamTags();
-    if (!(label & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
+    if (!(tag & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     char name[VAR_NAME_MAX_SIZE] = { 0 };
@@ -879,13 +1138,13 @@ void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
         HILOG_ERROR(LOG_CORE, "vsnprintf_s failed: %{public}d, name: %{public}s", errno, fmt);
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, name, taskId);
+    AddTraceAsyncBeginMarker(HITRACE_LEVEL_INFO, tag, name, taskId, "", "");
 }
 
-void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...)
+void StartAsyncTraceArgsDebug(bool isDebug, uint64_t tag, int32_t taskId, const char* fmt, ...)
 {
     UpdateSysParamTags();
-    if (!isDebug || !(label & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
+    if (!isDebug || !(tag & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     char name[VAR_NAME_MAX_SIZE] = { 0 };
@@ -898,32 +1157,37 @@ void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, cons
         HILOG_ERROR(LOG_CORE, "vsnprintf_s failed: %{public}d, name: %{public}s", errno, fmt);
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, name, taskId);
+    AddTraceAsyncBeginMarker(HITRACE_LEVEL_INFO, tag, name, taskId, "", "");
 }
 
-void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId)
+void FinishAsyncTrace(uint64_t tag, const std::string& name, int32_t taskId)
 {
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, value, taskId);
+    AddTraceAsyncEndMarker(HITRACE_LEVEL_INFO, tag, name, taskId);
 }
 
-void FinishAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId)
+void FinishAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId)
 {
-    std::string traceValue = value;
-    FinishAsyncTrace(label, traceValue, taskId);
+    AddTraceAsyncEndMarker(level, tag, name, taskId);
 }
 
-void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId)
+void FinishAsyncTraceWrapper(uint64_t tag, const char* name, int32_t taskId)
+{
+    std::string traceName = name;
+    AddTraceAsyncEndMarker(HITRACE_LEVEL_INFO, tag, traceName, taskId);
+}
+
+void FinishAsyncTraceDebug(bool isDebug, uint64_t tag, const std::string& name, int32_t taskId)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, value, taskId);
+    AddTraceAsyncEndMarker(HITRACE_LEVEL_INFO, tag, name, taskId);
 }
 
-void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
+void FinishAsyncTraceArgs(uint64_t tag, int32_t taskId, const char* fmt, ...)
 {
     UpdateSysParamTags();
-    if (!(label & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
+    if (!(tag & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     char name[VAR_NAME_MAX_SIZE] = { 0 };
@@ -936,13 +1200,13 @@ void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...)
         HILOG_ERROR(LOG_CORE, "vsnprintf_s failed: %{public}d, name: %{public}s", errno, fmt);
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, name, taskId);
+    AddTraceAsyncEndMarker(HITRACE_LEVEL_INFO, tag, name, taskId);
 }
 
-void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...)
+void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t tag, int32_t taskId, const char* fmt, ...)
 {
     UpdateSysParamTags();
-    if (!isDebug || !(label & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
+    if (!isDebug || !(tag & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     char name[VAR_NAME_MAX_SIZE] = { 0 };
@@ -955,48 +1219,53 @@ void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, con
         HILOG_ERROR(LOG_CORE, "vsnprintf_s failed: %{public}d, name: %{public}s", errno, fmt);
         return;
     }
-    AddHitraceMeterMarker(MARKER_ASYNC_END, label, name, taskId);
+    AddTraceAsyncEndMarker(HITRACE_LEVEL_INFO, tag, name, taskId);
 }
 
-void MiddleTrace(uint64_t label, const std::string& beforeValue UNUSED_PARAM, const std::string& afterValue)
+void MiddleTrace(uint64_t tag, const std::string& beforeValue UNUSED_PARAM, const std::string& afterValue)
 {
-    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
-    AddHitraceMeterMarker(MARKER_BEGIN, label, afterValue, 0);
+    AddTraceEndMarker(HITRACE_LEVEL_INFO, tag);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, afterValue, "");
 }
 
-void MiddleTraceDebug(bool isDebug, uint64_t label, const std::string& beforeValue UNUSED_PARAM,
+void MiddleTraceDebug(bool isDebug, uint64_t tag, const std::string& beforeValue UNUSED_PARAM,
     const std::string& afterValue)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
-    AddHitraceMeterMarker(MARKER_BEGIN, label, afterValue, 0);
+    AddTraceEndMarker(HITRACE_LEVEL_INFO, tag);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, afterValue, "");
 }
 
-void CountTrace(uint64_t label, const std::string& name, int64_t count)
+void CountTrace(uint64_t tag, const std::string& name, int64_t count)
 {
-    AddHitraceMeterMarker(MARKER_INT, label, name, count);
+    AddTraceCountMarker(HITRACE_LEVEL_INFO, tag, name, count);
 }
 
-void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count)
+void CountTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int64_t count)
+{
+    AddTraceCountMarker(level, tag, name, count);
+}
+
+void CountTraceDebug(bool isDebug, uint64_t tag, const std::string& name, int64_t count)
 {
     if (!isDebug) {
         return;
     }
-    AddHitraceMeterMarker(MARKER_INT, label, name, count);
+    AddTraceCountMarker(HITRACE_LEVEL_INFO, tag, name, count);
 }
 
-void CountTraceWrapper(uint64_t label, const char *name, int64_t count)
+void CountTraceWrapper(uint64_t tag, const char* name, int64_t count)
 {
     std::string traceName = name;
-    CountTrace(label, traceName, count);
+    CountTrace(tag, traceName, count);
 }
 
-HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ...) : mTag(label)
+HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t tag, const char* fmt, ...) : mTag(tag)
 {
     UpdateSysParamTags();
-    if (!(label & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
+    if (!(tag & g_tagsProperty) || UNEXPECTANTLY(g_isHitraceMeterDisabled)) {
         return;
     }
     char name[VAR_NAME_MAX_SIZE] = { 0 };
@@ -1009,13 +1278,19 @@ HitraceMeterFmtScoped::HitraceMeterFmtScoped(uint64_t label, const char *fmt, ..
         HILOG_ERROR(LOG_CORE, "vsnprintf_s failed: %{public}d, name: %{public}s", errno, fmt);
         return;
     }
-    AddHitraceMeterMarker(MARKER_BEGIN, label, name, 0);
+    AddTraceBeginMarker(HITRACE_LEVEL_INFO, tag, name, "");
 }
 
 bool IsTagEnabled(uint64_t tag)
 {
     UpdateSysParamTags();
     return ((tag & g_tagsProperty) == tag);
+}
+
+bool IsTraceEnabled(void)
+{
+    // TODO
+    return false;
 }
 
 // For native process, the caller is responsible passing the full path of the fileName.
@@ -1111,7 +1386,7 @@ int StopCaptureAppTrace()
     return RET_SUCC;
 }
 
-HitracePerfScoped::HitracePerfScoped(bool isDebug, uint64_t tag, const std::string &name) : mTag_(tag), mName_(name)
+HitracePerfScoped::HitracePerfScoped(bool isDebug, uint64_t tag, const std::string& name) : mTag_(tag), mName_(name)
 {
     if (!isDebug) {
         return;

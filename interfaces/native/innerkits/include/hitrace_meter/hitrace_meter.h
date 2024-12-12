@@ -17,9 +17,12 @@
 #define INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
 
 #include <string>
+
+#include "hitrace_meter_c.h"
 #ifdef HITRACE_UNITTEST
 #include "param/sys_param.h"
 #endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -117,54 +120,60 @@ void SetTraceDisabled(bool disable);
 /**
  * Track the beginning of a context.
  */
-void StartTrace(uint64_t label, const std::string& value, float limit = -1);
-void StartTraceDebug(bool isDebug, uint64_t label, const std::string& value, float limit = -1);
-void StartTraceArgs(uint64_t label, const char *fmt, ...);
-void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...);
-void StartTraceWrapper(uint64_t label, const char *value);
+void StartTrace(uint64_t tag, const std::string& name, float limit = -1);
+void StartTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, const std::string& customArgs);
+void StartTraceDebug(bool isDebug, uint64_t tag, const std::string& name, float limit = -1);
+void StartTraceArgs(uint64_t tag, const char* fmt, ...);
+void StartTraceArgsDebug(bool isDebug, uint64_t tag, const char* fmt, ...);
+void StartTraceWrapper(uint64_t tag, const char* name);
 
 /**
  * Track the end of a context.
  */
-void FinishTrace(uint64_t label);
-void FinishTraceDebug(bool isDebug, uint64_t label);
+void FinishTrace(uint64_t tag);
+void FinishTraceEx(HiTraceOutputLevel level, uint64_t tag);
+void FinishTraceDebug(bool isDebug, uint64_t tag);
 
 /**
  * Track the beginning of an asynchronous event.
  */
-void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
-void StartAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
-void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
-void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
-void StartAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
+void StartAsyncTrace(uint64_t tag, const std::string& name, int32_t taskId, float limit = -1);
+void StartAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId,
+    const std::string& customCategory, const std::string& customArgs);
+void StartAsyncTraceDebug(bool isDebug, uint64_t tag, const std::string& name, int32_t taskId, float limit = -1);
+void StartAsyncTraceArgs(uint64_t tag, int32_t taskId, const char* fmt, ...);
+void StartAsyncTraceArgsDebug(bool isDebug, uint64_t tag, int32_t taskId, const char* fmt, ...);
+void StartAsyncTraceWrapper(uint64_t tag, const char* name, int32_t taskId);
 
 /**
  * Track the beginning of an hitrace chain event.
  */
 struct HiTraceIdStruct;
-void StartTraceChain(uint64_t label, const struct HiTraceIdStruct* hiTraceId, const char *value);
+void StartTraceChain(uint64_t tag, const struct HiTraceIdStruct* hiTraceId, const char* name);
 
 /**
  * Track the end of an asynchronous event.
  */
-void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId);
-void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId);
-void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
-void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
-void FinishAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId);
+void FinishAsyncTrace(uint64_t tag, const std::string& name, int32_t taskId);
+void FinishAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId);
+void FinishAsyncTraceDebug(bool isDebug, uint64_t tag, const std::string& name, int32_t taskId);
+void FinishAsyncTraceArgs(uint64_t tag, int32_t taskId, const char* fmt, ...);
+void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t tag, int32_t taskId, const char* fmt, ...);
+void FinishAsyncTraceWrapper(uint64_t tag, const char* name, int32_t taskId);
 
 /**
  * Track the middle of a context. Match the previous function of StartTrace before it.
  */
-void MiddleTrace(uint64_t label, const std::string& beforeValue, const std::string& afterValue);
-void MiddleTraceDebug(bool isDebug, uint64_t label, const std::string& beforeValue, const std::string& afterValue);
+void MiddleTrace(uint64_t tag, const std::string& beforeValue, const std::string& afterValue);
+void MiddleTraceDebug(bool isDebug, uint64_t tag, const std::string& beforeValue, const std::string& afterValue);
 
 /**
  * Track the 64-bit integer counter value.
  */
-void CountTrace(uint64_t label, const std::string& name, int64_t count);
-void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count);
-void CountTraceWrapper(uint64_t label, const char *name, int64_t count);
+void CountTrace(uint64_t tag, const std::string& name, int64_t count);
+void CountTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int64_t count);
+void CountTraceDebug(bool isDebug, uint64_t tag, const std::string& name, int64_t count);
+void CountTraceWrapper(uint64_t tag, const char* name, int64_t count);
 bool IsTagEnabled(uint64_t tag);
 
 enum RetType {
@@ -188,7 +197,7 @@ void SetReloadPid(bool isReloadPid);
 void SetpidHasReload(bool ispidHasReload);
 void SetAppFd(int appFd);
 void SetMarkerFd(int markerFd);
-void SetAddHitraceMeterMarker(uint64_t label, const std::string& value);
+void SetAddHitraceMeterMarker(uint64_t tag, const std::string& name);
 void SetAddTraceMarkerLarge(const std::string& name, const int64_t value);
 void SetWriteAppTrace(TraceFlag appFlag, const std::string& name, const int64_t value, bool tid);
 void SetWriteToTraceMarker(const char* buf, const int count);
@@ -208,9 +217,9 @@ int StopCaptureAppTrace(void);
 
 class HitraceScoped {
 public:
-    inline HitraceScoped(uint64_t tag, const std::string &value) : mTag(tag)
+    inline HitraceScoped(uint64_t tag, const std::string& name) : mTag(tag)
     {
-        StartTrace(mTag, value);
+        StartTrace(mTag, name);
     }
 
     inline ~HitraceScoped()
@@ -223,7 +232,7 @@ private:
 
 class HitracePerfScoped {
 public:
-    HitracePerfScoped(bool isDebug, uint64_t tag, const std::string &name);
+    HitracePerfScoped(bool isDebug, uint64_t tag, const std::string& name);
 
     ~HitracePerfScoped();
 
@@ -245,7 +254,7 @@ private:
 
 class HitraceMeterFmtScoped {
 public:
-    HitraceMeterFmtScoped(uint64_t tag, const char *fmt, ...);
+    HitraceMeterFmtScoped(uint64_t tag, const char* fmt, ...);
 
     ~HitraceMeterFmtScoped()
     {
