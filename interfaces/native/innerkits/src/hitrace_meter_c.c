@@ -40,3 +40,30 @@ void HiTraceCountTrace(uint64_t tag, const char* value, int32_t count)
 {
     CountTraceCwrapper(tag, value, count);
 }
+
+void HiTraceStartTraceEx(HiTraceOutputLevel level, uint64_t tag, const char* name, const char* customArgs)
+{
+    StartTraceExCwrapper(level, tag, name, customArgs);
+}
+
+void HiTraceFinishTraceEx(HiTraceOutputLevel level, uint64_t tag)
+{
+    FinishTraceExCwrapper(level, tag);
+}
+void HiTraceStartAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const char* name, int32_t taskId,
+    const char* customCategory, const char* customArgs)
+{
+    StartAsyncTraceExCwrapper(level, tag, name, taskId, customCategory, customArgs);
+}
+void HiTraceFinishAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const char* name, int32_t taskId)
+{
+    FinishAsyncTraceExCwrapper(level, tag, name, taskId);
+}
+void HiTraceCountTraceEx(HiTraceOutputLevel level, uint64_t tag, const char* name, int64_t count)
+{
+    CountTraceExCwrapper(level, tag, name, count);
+}
+bool HiTraceIsTagEnabled(uint64_t tag)
+{
+    return IsTagEnabledCwrapper(tag);
+}
