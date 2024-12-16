@@ -53,6 +53,7 @@ static bool IsTracingOn()
     }
     std::string content;
     getline(tracingOnFile, content);
+    std::cout << "content is " << content << std::endl;
     tracingOnFile.close();
     return content == "1";
 }

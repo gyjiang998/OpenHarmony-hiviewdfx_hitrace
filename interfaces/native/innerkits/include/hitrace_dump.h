@@ -51,6 +51,9 @@ enum TraceMode : uint8_t {
 struct TraceRetInfo {
     TraceErrorCode errorCode;
     std::vector<std::string> outputFiles;
+    uint32_t coverRatio = 0;
+    uint32_t coverDuration = 0;
+    std::string tagGroup;
 };
 
 #ifdef HITRACE_UNITTEST
@@ -76,12 +79,6 @@ TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups);
 /**
  * Reading trace data once from ftrace ringbuffer in the kernel.
  * Using child processes to process trace tasks.
-*/
-TraceRetInfo DumpTrace();
-
-/**
- * Reading trace data once from ftrace ringbuffer in the kernel.
- * Using child processes to process trace tasks.
  * happenTime: the retrospective starting time stamp of target trace.
  * ----If happenTime = 0, it is not set.
  * return TraceErrorCode::SUCCESS if any trace is captured between the designated interval
@@ -90,7 +87,7 @@ TraceRetInfo DumpTrace();
  * ---- If maxDuration is 0, means that is no limit for the trace task.
  * ---- If maxDuration is less than 0, it is illegal input parameter.
 */
-TraceRetInfo DumpTrace(int maxDuration, uint64_t happenTime = 0);
+TraceRetInfo DumpTrace(int maxDuration = 0, uint64_t happenTime = 0);
 
 /**
  * Enable sub threads to periodically drop disk trace data.

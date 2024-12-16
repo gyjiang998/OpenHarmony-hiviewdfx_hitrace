@@ -15,6 +15,7 @@
 
 #include "hitrace_dump.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cinttypes>
 #include <csignal>
@@ -71,17 +72,19 @@ constexpr int ALIGNMENT_COEFFICIENT = 4;
 
 const int DEFAULT_BUFFER_SIZE = 12 * 1024;
 const int DEFAULT_FILE_SIZE = 100 * 1024;
-#ifdef DOUBLE_TRACEBUFFER_ENABLE
-const int HM_DEFAULT_BUFFER_SIZE = 288 * 1024;
+#if defined(SNAPSHOT_TRACEBUFFER_SIZE) && (SNAPSHOT_TRACEBUFFER_SIZE != 0)
+const int HM_DEFAULT_BUFFER_SIZE = SNAPSHOT_TRACEBUFFER_SIZE;
 #else
 const int HM_DEFAULT_BUFFER_SIZE = 144 * 1024;
 #endif
 const int SAVED_CMDLINES_SIZE = 3072; // 3M
 const int KB_PER_MB = 1024;
-const uint64_t S_TO_NS = 1000000000;
+constexpr uint64_t S_TO_NS = 1000000000;
+constexpr uint32_t MAX_RATIO_UNIT = 1000;
 const int MAX_NEW_TRACE_FILE_LIMIT = 5;
 const int JUDGE_FILE_EXIST = 10;  // Check whether the trace file exists every 10 times.
 const int SNAPSHOT_FILE_MAX_COUNT = 20;
+constexpr int DEFAULT_FULL_TRACE_LENGTH = 30;
 
 const std::string DEFAULT_OUTPUT_DIR = "/data/log/hitrace/";
 const std::string SAVED_EVENTS_FORMAT = "saved_events_format";
@@ -117,6 +120,11 @@ struct PageHeader {
     uint8_t *endPos = nullptr;
 };
 
+struct ChildProcessRet {
+    uint8_t dumpStatus;
+    uint64_t traceStartTime;
+};
+
 #ifndef PAGE_SIZE
 constexpr size_t PAGE_SIZE = 4096;
 #endif
@@ -135,14 +143,15 @@ uint8_t g_buffer[BUFFER_SIZE] = {0};
 std::vector<std::pair<std::string, int>> g_traceFilesTable;
 std::vector<std::string> g_outputFilesForCmd;
 int g_outputFileSize = 0;
-int g_inputMaxDuration = 0;
-uint64_t g_inputTraceEndTime = 0; // in nano seconds
 int g_newTraceFileLimit = 0;
 int g_writeFileLimit = 0;
 bool g_needGenerateNewTraceFile = false;
+bool g_needLimitFileSize = true;
 uint64_t g_traceStartTime = 0;
 uint64_t g_traceEndTime = std::numeric_limits<uint64_t>::max(); // in nano seconds
+uint64_t g_firstPageTimestamp = 0;
 std::atomic<uint8_t> g_dumpStatus(TraceErrorCode::UNSET);
+std::string g_tagGroup("UNSET");
 
 TraceParams g_currentTraceParams = {};
 
@@ -484,24 +493,51 @@ bool CheckFileExist(const std::string &outputFile)
     return true;
 }
 
-void SetTimeIntervalBoundary()
+TraceErrorCode SetTimeIntervalBoundary(int inputMaxDuration, uint64_t utTraceEndTime)
 {
-    if (g_inputMaxDuration > 0) {
-        if (g_inputTraceEndTime) {
-            g_traceStartTime = g_inputTraceEndTime - static_cast<uint64_t>(g_inputMaxDuration) * S_TO_NS;
-            g_traceEndTime = g_inputTraceEndTime;
-        } else {
-            struct timespec bts = {0, 0};
-            clock_gettime(CLOCK_BOOTTIME, &bts);
-            g_traceStartTime = static_cast<uint64_t>(bts.tv_sec * S_TO_NS + bts.tv_nsec) -
-                static_cast<uint64_t>(g_inputMaxDuration) * S_TO_NS;
-            g_traceEndTime = std::numeric_limits<uint64_t>::max();
-        }
+    if (inputMaxDuration < 0) {
+        HILOG_ERROR(LOG_CORE, "DumpTrace: Illegal input: maxDuration = %d < 0.", inputMaxDuration);
+        return INVALID_MAX_DURATION;
+    }
+
+    struct sysinfo info;
+    if (sysinfo(&info) != 0) {
+        HILOG_ERROR(LOG_CORE, "Get system info failed.");
+        return SYSINFO_READ_FAILURE;
+    }
+    uint64_t utNow = static_cast<uint64_t>(std::time(nullptr));
+    uint64_t utBootTime = utNow - info.uptime;
+    uint64_t maxDuration = inputMaxDuration > 0 ? static_cast<uint64_t>(inputMaxDuration) + 1 : 0;
+    if (maxDuration > utBootTime) {
+        HILOG_WARN(LOG_CORE, "maxDuration is larger than boot_time.");
+        maxDuration = 0;
+    }
+
+    if (utTraceEndTime >= utNow) {
+        HILOG_WARN(LOG_CORE, "DumpTrace: Warning: traceEndTime is later than current time, set to current.");
+        utTraceEndTime = 0;
+    }
+
+    if (utTraceEndTime == 0) {
+        struct timespec bts = {0, 0};
+        clock_gettime(CLOCK_BOOTTIME, &bts);
+        g_traceEndTime = static_cast<uint64_t>(bts.tv_sec * S_TO_NS + bts.tv_nsec);
+    } else if (utTraceEndTime > utBootTime) {
+        // beware of input precision of seconds: add an extra second of tolerance
+        g_traceEndTime = (utTraceEndTime - utBootTime + 1) * S_TO_NS;
+    } else {
+        HILOG_ERROR(LOG_CORE,
+            "DumpTrace: traceEndTime:(%{public}" PRIu64 ") is earlier than boot_time:(%{public}" PRIu64 ").",
+            utTraceEndTime, utBootTime);
+        return OUT_OF_TIME;
+    }
+
+    if (maxDuration > 0) {
+        g_traceStartTime = g_traceEndTime - maxDuration * S_TO_NS;
     } else {
         g_traceStartTime = 0;
-        g_traceEndTime = g_inputTraceEndTime > 0 ? g_inputTraceEndTime : std::numeric_limits<uint64_t>::max();
     }
-    return;
+    return SUCCESS;
 }
 
 void RestoreTimeIntervalBoundary()
@@ -529,7 +565,7 @@ bool IsWriteFileOverflow(const bool isCpuRaw, const int &outputFileSize, const s
                          const int &fileSizeThreshold)
 {
     // attention: we only check file size threshold in CMD_MODE
-    if (!isCpuRaw || g_traceMode != TraceMode::CMD_MODE) {
+    if (!isCpuRaw || g_traceMode != TraceMode::CMD_MODE || !g_needLimitFileSize) {
         return false;
     }
     if (outputFileSize + writeLen + static_cast<int>(sizeof(TraceFileContentHeader)) >= fileSizeThreshold) {
@@ -590,6 +626,12 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
                 HILOG_ERROR(LOG_CORE, "Failed to memcpy g_buffer to pageTraceTime.");
                 break;
             }
+            if (UNEXPECTANTLY(!printFirstPageTime) && isCpuRaw) {
+                HILOG_INFO(LOG_CORE, "First page trace time:(%{public}" PRIu64 ")", pageTraceTime);
+                printFirstPageTime = true;
+                g_firstPageTimestamp = pageTraceTime;
+            }
+
             if (traceEndTime < pageTraceTime) {
                 endFlag = true;
                 readBytes = 0;
@@ -598,12 +640,7 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
                     pageTraceTime, traceEndTime);
                 break;
             }
-
             if (pageTraceTime < traceStartTime) {
-                if (UNEXPECTANTLY(!printFirstPageTime)) {
-                    HILOG_INFO(LOG_CORE, "First page trace time:(%{public}" PRIu64 ")", pageTraceTime);
-                    printFirstPageTime = true;
-                }
                 continue;
             }
 
@@ -929,13 +966,16 @@ void ProcessDumpTask()
     DelSavedEventsFormat();
     DelOldRecordTraceFile(g_currentTraceParams.fileLimit);
 
-    if (g_currentTraceParams.fileSize == 0) {
+    // if input filesize = 0, trace file should not be cut in root version.
+    if (g_currentTraceParams.fileSize == 0 && IsRootVersion()) {
+        g_needLimitFileSize = false;
         std::string outputFileName = g_currentTraceParams.outputFile.empty() ?
                                      GenerateTraceFileName(false) : g_currentTraceParams.outputFile;
-        if (DumpTraceLoop(outputFileName, false)) {
+        if (DumpTraceLoop(outputFileName, g_needLimitFileSize)) {
             g_outputFilesForCmd.push_back(outputFileName);
         }
         g_dumpEnd = true;
+        g_needLimitFileSize = true;
         return;
     }
 
@@ -992,7 +1032,17 @@ bool ReadRawTrace(std::string &outputFileName)
     if (IsHmKernel()) {
         header.fileType = HM_FILE_RAW_TRACE;
     }
-    write(outFd, reinterpret_cast<char*>(&header), sizeof(header));
+    ssize_t writeRet = TEMP_FAILURE_RETRY(write(outFd, reinterpret_cast<char*>(&header), sizeof(header)));
+    if (writeRet < 0) {
+        HILOG_WARN(LOG_CORE, "WriteFile Fail, errno: %{public}d.", errno);
+        return false;
+    } else {
+        if (writeRet != static_cast<ssize_t>(sizeof(header))) {
+            HILOG_WARN(LOG_CORE, "Failed to write full info, writeLen: %{public}zd, FullLen: %{public}zu.",
+                writeRet, sizeof(header));
+            return false;
+        }
+    }
 
     if (WriteEventsFormat(outFd, outPath) && WriteCpuRaw(outFd, outPath) &&
         WriteCmdlines(outFd, outPath) && WriteTgids(outFd, outPath) &&
@@ -1066,7 +1116,10 @@ bool EpollWaitforChildProcess(pid_t &pid, int &pipefd)
         close(epollfd);
         return false;
     }
-    read(pipefd, &g_dumpStatus, sizeof(g_dumpStatus));
+    ChildProcessRet retVal;
+    read(pipefd, &retVal, sizeof(retVal));
+    g_dumpStatus = retVal.dumpStatus;
+    g_firstPageTimestamp = retVal.traceStartTime;
     close(pipefd);
     close(epollfd);
     if (waitpid(pid, nullptr, 0) <= 0) {
@@ -1085,6 +1138,7 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
 
     std::string outputFileName = GenerateTraceFileName();
     std::string reOutPath = CanonicalizeSpecPath(outputFileName.c_str());
+    g_dumpStatus = TraceErrorCode::UNSET;
     /*Child process handles task, Father process wait.*/
     pid_t pid = fork();
     if (pid < 0) {
@@ -1105,7 +1159,10 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
             DelSnapshotTraceFile(false, SNAPSHOT_FILE_MAX_COUNT);
         }
         HILOG_DEBUG(LOG_CORE, "%{public}s exit.", processName.c_str());
-        write(pipefd[1], &g_dumpStatus, sizeof(g_dumpStatus));
+        ChildProcessRet retVal;
+        retVal.dumpStatus = g_dumpStatus;
+        retVal.traceStartTime = g_firstPageTimestamp;
+        write(pipefd[1], &retVal, sizeof(retVal));
         _exit(EXIT_SUCCESS);
     } else {
         close(pipefd[1]);
@@ -1413,6 +1470,11 @@ TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups)
     }
     g_sysInitParamTags = GetSysParamTags();
     HILOG_INFO(LOG_CORE, "OpenTrace: SERVICE_MODE open success.");
+    // store tag groups into g_tagGroup, seperated by comma
+    g_tagGroup = tagGroups[0];
+    for (size_t i = 1; i < tagGroups.size(); i++) {
+        g_tagGroup += "," + tagGroups[i];
+    }
     return ret;
 }
 
@@ -1452,82 +1514,44 @@ TraceErrorCode OpenTrace(const std::string &args)
     return ret;
 }
 
-TraceRetInfo DumpTrace()
+TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
 {
+    std::lock_guard<std::mutex> lock(g_traceMutex);
+    HILOG_INFO(LOG_CORE, "DumpTrace with timelimit start, timelimit is %{public}d, endtime is (%{public}" PRIu64 ").",
+        maxDuration, utTraceEndTime);
     TraceRetInfo ret;
-    HILOG_INFO(LOG_CORE, "DumpTrace start.");
+
     if (g_traceMode != SERVICE_MODE) {
         HILOG_ERROR(LOG_CORE, "DumpTrace: WRONG_TRACE_MODE, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
         ret.errorCode = WRONG_TRACE_MODE;
         return ret;
     }
-
     if (!CheckServiceRunning()) {
         HILOG_ERROR(LOG_CORE, "DumpTrace: TRACE_IS_OCCUPIED.");
         ret.errorCode = TRACE_IS_OCCUPIED;
         return ret;
     }
-    std::lock_guard<std::mutex> lock(g_traceMutex);
-    g_dumpStatus = TraceErrorCode::UNSET;
-    SetTimeIntervalBoundary();
-    ret.errorCode = DumpTraceInner(ret.outputFiles);
-    RestoreTimeIntervalBoundary();
-    HILOG_INFO(LOG_CORE, "DumpTrace done.");
-    return ret;
-}
 
-TraceRetInfo DumpTrace(int maxDuration, uint64_t traceEndTime)
-{
-    HILOG_INFO(LOG_CORE, "DumpTrace with timelimit start, timelimit is %{public}d, endtime is (%{public}" PRIu64 ").",
-        maxDuration, traceEndTime);
-    TraceRetInfo ret;
-    if (maxDuration < 0) {
-        HILOG_ERROR(LOG_CORE, "DumpTrace: Illegal input.");
-        ret.errorCode = INVALID_MAX_DURATION;
+    ret.errorCode = SetTimeIntervalBoundary(maxDuration, utTraceEndTime);
+    if (ret.errorCode != SUCCESS) {
         return ret;
     }
-    {
-        std::time_t now = std::time(nullptr);
-        if (maxDuration > (now - 1)) {
-            maxDuration = 0;
-        }
-        struct sysinfo info;
-        if (sysinfo(&info) != 0) {
-            HILOG_ERROR(LOG_CORE, "Get system info failed.");
-            ret.errorCode = SYSINFO_READ_FAILURE;
-            return ret;
-        }
-        std::time_t boot_time = now - info.uptime;
-        std::lock_guard<std::mutex> lock(g_traceMutex);
-        if (traceEndTime > 0) {
-            if (traceEndTime > static_cast<uint64_t>(now)) {
-                HILOG_WARN(LOG_CORE, "DumpTrace: Warning: traceEndTime is later than current time.");
-            }
-            if (traceEndTime > static_cast<uint64_t>(boot_time)) {
-                // beware of input precision of seconds: add an extra second of tolerance
-                g_inputTraceEndTime = (traceEndTime - static_cast<uint64_t>(boot_time) + 1) * S_TO_NS;
-            } else {
-                HILOG_ERROR(LOG_CORE,
-                    "DumpTrace: traceEndTime:(%{public}" PRIu64 ") is earlier than boot_time:(%{public}" PRIu64 ").",
-                    traceEndTime, static_cast<uint64_t>(boot_time));
-                ret.errorCode = OUT_OF_TIME;
-                return ret;
-            }
-            g_inputMaxDuration = maxDuration ? maxDuration + 1 : 0; // for precision tolerance
-        } else {
-            g_inputMaxDuration = maxDuration;
-        }
-        if (boot_time <= g_inputMaxDuration) {
-            HILOG_WARN(LOG_CORE, "g_inputMaxDuration is larger than boot_time.");
-            g_inputMaxDuration = 0;
-        }
+    g_firstPageTimestamp = 0;
+    uint32_t committedDuration = maxDuration == 0 ? DEFAULT_FULL_TRACE_LENGTH :
+        std::min(maxDuration, DEFAULT_FULL_TRACE_LENGTH);
+    ret.errorCode = DumpTraceInner(ret.outputFiles);
+    if (g_traceEndTime <= g_firstPageTimestamp) {
+        ret.coverRatio = 0;
+    } else {
+        ret.coverDuration = std::min(static_cast<uint32_t>((g_traceEndTime - g_firstPageTimestamp) / S_TO_NS),
+            committedDuration);
+        ret.coverRatio = (g_traceEndTime - g_firstPageTimestamp) * MAX_RATIO_UNIT / S_TO_NS / committedDuration;
     }
-    ret = DumpTrace();
-    {
-        std::lock_guard<std::mutex> lock(g_traceMutex);
-        g_inputMaxDuration = 0;
-        g_inputTraceEndTime = 0;
+    if (ret.coverRatio > MAX_RATIO_UNIT) {
+        ret.coverRatio = MAX_RATIO_UNIT;
     }
+    ret.tagGroup = g_tagGroup;
+    RestoreTimeIntervalBoundary();
     HILOG_INFO(LOG_CORE, "DumpTrace with time limit done.");
     return ret;
 }
@@ -1606,6 +1630,7 @@ TraceErrorCode CloseTrace()
     }
     TraceInit(allTags);
     TruncateFile();
+    g_tagGroup = "UNSET";
     HILOG_INFO(LOG_CORE, "CloseTrace done.");
     return SUCCESS;
 }
