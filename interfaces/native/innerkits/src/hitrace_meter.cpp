@@ -619,19 +619,49 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
             bool isHiTraceIdValid = hiTraceId.IsValid();
             int bytes = 0;
             if (type == MARKER_BEGIN) {
-                bytes = isHiTraceIdValid ? snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                if (isHiTraceIdValid) {
+                    int ret = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
                     "B|%s|H:[%llx,%llx,%llx]#%s ", g_pid, hiTraceId.GetChainId(),
-                    hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), name.c_str())
-                    : snprintf_s(buf, sizeof(buf), sizeof(buf) - 1, "B|%s|H:%s ", g_pid, name.c_str());
+                    hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), name.c_str());
+                    if (ret <= 0) {
+                        HILOG_ERROR(LOG_CORE, "Format file failed, %{public}d", errno);
+                        return;
+                    }
+                    bytes = ret;
+                } else {
+                    int res = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1, "B|%s|H:%s ", g_pid, name.c_str());
+                    if (res <= 0) {
+                        HILOG_ERROR(LOG_CORE, "Format file failed, %{public}d", errno);
+                        return;
+                    }
+                    bytes = res;
+                }
             } else if (type == MARKER_END) {
                 bytes = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1, "E|%s|", g_pid);
+                if (bytes <= 0) {
+                    HILOG_ERROR(LOG_CORE, "Format file failed, %{public}d", errno);
+                    return;
+                }
             } else {
                 char marktypestr = g_markTypes[type];
-                bytes = isHiTraceIdValid ? snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                if (isHiTraceIdValid) {
+                    int ret = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
                     "%c|%s|H:[%llx,%llx,%llx]#%s %lld", marktypestr, g_pid,
-                    hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), name.c_str(), value)
-                    : snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
+                    hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), name.c_str(), value);
+                    if (ret <= 0) {
+                        HILOG_ERROR(LOG_CORE, "Format file failed, %{public}d", errno);
+                        return;
+                    }
+                    bytes = ret;
+                } else {
+                    int res = snprintf_s(buf, sizeof(buf), sizeof(buf) - 1,
                     "%c|%s|H:%s %lld", marktypestr, g_pid, name.c_str(), value);
+                    if (res <= 0) {
+                        HILOG_ERROR(LOG_CORE, "Format file failed, %{public}d", errno);
+                        return;
+                    }
+                    bytes = res;
+                }
             }
             WriteToTraceMarker(buf, bytes);
         } else if (EXPECTANTLY(len < BUFFER_LEN)) {
