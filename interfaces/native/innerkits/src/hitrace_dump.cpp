@@ -735,6 +735,7 @@ bool WriteEventsFormat(int outFd, const std::string &outputFile)
         "events/sched/sched_blocked_reason/format",
         "events/power/cpu_frequency/format",
         "events/power/clock_set_rate/format",
+        "events/power_kernel/clock_set_rate/format",
         "events/power/cpu_frequency_limits/format",
         "events/f2fs/f2fs_sync_file_enter/format",
         "events/f2fs/f2fs_sync_file_exit/format",
