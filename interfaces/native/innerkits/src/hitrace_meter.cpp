@@ -641,6 +641,12 @@ void AddHitraceMeterMarker(MarkerType type, uint64_t tag, const std::string& nam
         WriteAppTrace(type, name, value);
     }
 }
+
+void AddHitraceMeterMarkerEx(MarkerType type, int level, uint64_t tag, const std::string& name, const int64_t value,
+    const std::string& customCategory, const std::string& customArgs, const HiTraceIdStruct* hiTraceIdStruct = nullptr)
+{
+    // TODO
+}
 }; // namespace
 
 #ifdef HITRACE_UNITTEST
@@ -775,6 +781,11 @@ void StartTrace(uint64_t label, const std::string& value, float limit UNUSED_PAR
     AddHitraceMeterMarker(MARKER_BEGIN, label, value, 0);
 }
 
+void StartTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, const std::string& customArgs)
+{
+    AddHitraceMeterMarkerEx(MARKER_BEGIN, level, tag, name, 0, "", customArgs);
+}
+
 void StartTraceDebug(bool isDebug, uint64_t label, const std::string& value, float limit UNUSED_PARAM)
 {
     if (!isDebug) {
@@ -825,6 +836,11 @@ void FinishTrace(uint64_t label)
     AddHitraceMeterMarker(MARKER_END, label, EMPTY_TRACE_NAME, 0);
 }
 
+void FinishTraceEx(HiTraceOutputLevel level, uint64_t tag)
+{
+    AddHitraceMeterMarkerEx(MARKER_END, level, tag, EMPTY_TRACE_NAME, 0, "", "");
+}
+
 void FinishTraceDebug(bool isDebug, uint64_t label)
 {
     if (!isDebug) {
@@ -836,6 +852,12 @@ void FinishTraceDebug(bool isDebug, uint64_t label)
 void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, float limit UNUSED_PARAM)
 {
     AddHitraceMeterMarker(MARKER_ASYNC_BEGIN, label, value, taskId);
+}
+
+void StartAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId,
+    const std::string& customCategory, const std::string& customArgs)
+{
+    AddHitraceMeterMarkerEx(MARKER_ASYNC_BEGIN, level, tag, name, taskId, customCategory, customArgs);
 }
 
 void StartAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId)
@@ -899,6 +921,11 @@ void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, cons
 void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId)
 {
     AddHitraceMeterMarker(MARKER_ASYNC_END, label, value, taskId);
+}
+
+void FinishAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId)
+{
+    AddHitraceMeterMarkerEx(MARKER_ASYNC_END, level, tag, name, taskId, "", "");
 }
 
 void FinishAsyncTraceWrapper(uint64_t label, const char *value, int32_t taskId)
@@ -974,6 +1001,11 @@ void CountTrace(uint64_t label, const std::string& name, int64_t count)
     AddHitraceMeterMarker(MARKER_INT, label, name, count);
 }
 
+void CountTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int64_t count)
+{
+    AddHitraceMeterMarkerEx(MARKER_INT, level, tag, name, count, "", "");
+}
+
 void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count)
 {
     if (!isDebug) {
@@ -1011,6 +1043,12 @@ bool IsTagEnabled(uint64_t tag)
 {
     UpdateSysParamTags();
     return ((tag & g_tagsProperty) == tag);
+}
+
+bool IsTraceEnabled(void)
+{
+    // TODO
+    return false;
 }
 
 // For native process, the caller is responsible passing the full path of the fileName.

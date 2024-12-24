@@ -17,10 +17,13 @@
 #define INTERFACES_INNERKITS_NATIVE_HITRACE_METER_H
 
 #include <string>
+
+#include "hitrace_meter_c.h"
 #ifdef HITRACE_UNITTEST
 #include <hilog/log.h>
 #include "param/sys_param.h"
 #endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -119,6 +122,7 @@ void SetTraceDisabled(bool disable);
  * Track the beginning of a context.
  */
 void StartTrace(uint64_t label, const std::string& value, float limit = -1);
+void StartTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, const std::string& customArgs);
 void StartTraceDebug(bool isDebug, uint64_t label, const std::string& value, float limit = -1);
 void StartTraceArgs(uint64_t label, const char *fmt, ...);
 void StartTraceArgsDebug(bool isDebug, uint64_t label, const char *fmt, ...);
@@ -128,12 +132,15 @@ void StartTraceWrapper(uint64_t label, const char *value);
  * Track the end of a context.
  */
 void FinishTrace(uint64_t label);
+void FinishTraceEx(HiTraceOutputLevel level, uint64_t tag);
 void FinishTraceDebug(bool isDebug, uint64_t label);
 
 /**
  * Track the beginning of an asynchronous event.
  */
 void StartAsyncTrace(uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
+void StartAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId,
+    const std::string& customCategory, const std::string& customArgs);
 void StartAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId, float limit = -1);
 void StartAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void StartAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
@@ -149,6 +156,7 @@ void StartTraceChain(uint64_t label, const struct HiTraceIdStruct* hiTraceId, co
  * Track the end of an asynchronous event.
  */
 void FinishAsyncTrace(uint64_t label, const std::string& value, int32_t taskId);
+void FinishAsyncTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int32_t taskId);
 void FinishAsyncTraceDebug(bool isDebug, uint64_t label, const std::string& value, int32_t taskId);
 void FinishAsyncTraceArgs(uint64_t label, int32_t taskId, const char *fmt, ...);
 void FinishAsyncTraceArgsDebug(bool isDebug, uint64_t label, int32_t taskId, const char *fmt, ...);
@@ -164,6 +172,7 @@ void MiddleTraceDebug(bool isDebug, uint64_t label, const std::string& beforeVal
  * Track the 64-bit integer counter value.
  */
 void CountTrace(uint64_t label, const std::string& name, int64_t count);
+void CountTraceEx(HiTraceOutputLevel level, uint64_t tag, const std::string& name, int64_t count);
 void CountTraceDebug(bool isDebug, uint64_t label, const std::string& name, int64_t count);
 void CountTraceWrapper(uint64_t label, const char *name, int64_t count);
 bool IsTagEnabled(uint64_t tag);
