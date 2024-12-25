@@ -509,19 +509,13 @@ TraceErrorCode SetTimeIntervalBoundary(int inputMaxDuration, uint64_t utTraceEnd
         HILOG_ERROR(LOG_CORE, "Get system info failed.");
         return SYSINFO_READ_FAILURE;
     }
-    uint64_t utNow = static_cast<uint64_t>(std::time(nullptr));
-    uint64_t utBootTime = utNow - info.uptime;
-    uint64_t maxDuration = inputMaxDuration > 0 ? static_cast<uint64_t>(inputMaxDuration) + 1 : 0;
-    if (maxDuration > utBootTime) {
-        HILOG_WARN(LOG_CORE, "maxDuration is larger than boot_time.");
-        maxDuration = 0;
-    }
 
+    uint64_t utNow = static_cast<uint64_t>(std::time(nullptr));
     if (utTraceEndTime >= utNow) {
         HILOG_WARN(LOG_CORE, "DumpTrace: Warning: traceEndTime is later than current time, set to current.");
         utTraceEndTime = 0;
     }
-
+    uint64_t utBootTime = utNow - info.uptime;
     if (utTraceEndTime == 0) {
         struct timespec bts = {0, 0};
         clock_gettime(CLOCK_BOOTTIME, &bts);
@@ -536,6 +530,11 @@ TraceErrorCode SetTimeIntervalBoundary(int inputMaxDuration, uint64_t utTraceEnd
         return OUT_OF_TIME;
     }
 
+    uint64_t maxDuration = inputMaxDuration > 0 ? static_cast<uint64_t>(inputMaxDuration) + 1 : 0;
+    if (maxDuration > g_traceEndTime / S_TO_NS) {
+        HILOG_WARN(LOG_CORE, "maxDuration is larger than TraceEndTime in boot clock.");
+        maxDuration = 0;
+    }
     if (maxDuration > 0) {
         g_traceStartTime = g_traceEndTime - maxDuration * S_TO_NS;
     } else {
@@ -1000,7 +999,7 @@ bool ReadRawTrace(std::string &outputFileName)
     }
     ssize_t writeRet = TEMP_FAILURE_RETRY(write(outFd, reinterpret_cast<char*>(&header), sizeof(header)));
     if (writeRet < 0) {
-        HILOG_WARN(LOG_CORE, "Failed to write trace file header, errno: %{public}s, headerLen: %{public}zu.",
+        HILOG_ERROR(LOG_CORE, "Failed to write trace file header, errno: %{public}s, headerLen: %{public}zu.",
             strerror(errno), sizeof(header));
         close(outFd);
         return false;
