@@ -1000,7 +1000,7 @@ bool ReadRawTrace(std::string &outputFileName)
     }
     ssize_t writeRet = TEMP_FAILURE_RETRY(write(outFd, reinterpret_cast<char*>(&header), sizeof(header)));
     if (writeRet < 0) {
-        HILOG_WARN(LOG_CORE, "Failed to write trace file header, errno: %{public}s, headerLen: %{public}zu.",
+        HILOG_ERROR(LOG_CORE, "Failed to write trace file header, errno: %{public}s, headerLen: %{public}zu.",
             strerror(errno), sizeof(header));
         close(outFd);
         return false;
