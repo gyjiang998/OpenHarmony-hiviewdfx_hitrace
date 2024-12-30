@@ -19,7 +19,11 @@ module_output_path = "hiviewdfx/hitrace"
 
 ohos_systemtest("HitraceSystemTest") {
   module_out_path = module_output_path
-  include_dirs = [ "$hitrace_common_path" ]
+  include_dirs = [
+    "$hitrace_common_path",
+    "$hitrace_path/test/utils",
+  ]
   sources = [ "hitrace_systemtest.cpp" ]
+  deps = [ "$hitrace_path/test/utils:hitrace_test_utils" ]
   external_deps = [ "googletest:gtest_main" ]
 }

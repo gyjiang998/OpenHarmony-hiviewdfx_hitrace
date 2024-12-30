@@ -23,7 +23,7 @@ namespace OHOS {
 namespace HiviewDFX {
 namespace Hitrace {
 std::string GenerateTraceFileName(bool isSnapshot = true);
-void DelSnapshotTraceFile(const bool deleteSavedFmt = true, const int keepFileCount = 0);
+void DelSnapshotTraceFile(const int keepFileCount = 0);
 void DelOldRecordTraceFile(const int& fileLimit);
 void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimit);
 void DelSavedEventsFormat();
