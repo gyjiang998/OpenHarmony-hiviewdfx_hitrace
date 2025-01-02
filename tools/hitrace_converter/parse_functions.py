@@ -86,10 +86,17 @@ def parse_sched_switch_hm_new(data, one_event):
     affinity = ''.join(value[2:] for value in tmp_affinity)
     affinity = re.sub("0+", "", affinity)
 
-    load = (((ninfo[4] << 8) | ninfo[5]) >> 6) << 1
-    group = (ninfo[5] & 0b00110000) >> 4
-    restricted = (ninfo[5] & 0b00001000) >> 3
-    expel = ninfo[5] & 0b00000111
+    if ninfo is None or len(ninfo) == 0:
+        tips = "value is none"
+        load = tips
+        group = tips
+        restricted = tips
+        expel = tips
+    else:
+        load = (((ninfo[4] << 8) | ninfo[5]) >> 6) << 1
+        group = (ninfo[5] & 0b00110000) >> 4
+        restricted = (ninfo[5] & 0b00001000) >> 3
+        expel = ninfo[5] & 0b00000111
     next_info = affinity + ',' + str(load) + ',' + str(group) + ',' + str(restricted) + ',' + str(expel)
 
     pstate_map = {0x0: 'R', 0x1: 'S', 0x2: 'D', 0x10: 'X', 0x100: 'R+'}
