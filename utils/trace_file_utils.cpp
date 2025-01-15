@@ -16,11 +16,11 @@
 #include "trace_file_utils.h"
 
 #include <cinttypes>
+#include <cstdio>
 #include <ctime>
 #include <dirent.h>
 #include <fcntl.h>
 #include <filesystem>
-#include <stdio.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/sysinfo.h>
@@ -28,8 +28,8 @@
 #include <securec.h>
 #include <unistd.h>
 
-#include "common_define.h"
 #include "common_utils.h"
+#include "common_define.h"
 #include "hilog/log.h"
 
 namespace OHOS {
@@ -44,21 +44,100 @@ namespace Hitrace {
 #define LOG_TAG "HitraceUtils"
 #endif
 namespace {
-const std::string TRACE_SNAPSHOT_PREFIX = "trace_";
-const std::string TRACE_RECORDING_PREFIX = "record_trace_";
-const std::string TRACE_CACHE_PREFIX = "cache_trace_";
 const size_t DEFAULT_TRACE_FILE_LIMIT = 15;
 const int TIME_BUFFER_SIZE = 16;
 const int DEFAULT_TRACE_DURATION = 30;
+const int TIME_INIT = 1900;
+const int SSCANF_S_PARAMS = 7;
 constexpr uint64_t MS_TO_NS = 1000000;
+constexpr uint64_t S_TO_MS = 1000;
 constexpr uint64_t S_TO_NS = 1000000000;
-}
-
+const std::string TRACE_SNAPSHOT_PREFIX = "trace_";
+const std::string TRACE_RECORDING_PREFIX = "record_trace_";
+const std::string TRACE_CACHE_PREFIX = "cache_trace_";
 std::map<TRACE_TYPE, std::string> tracePrefixMap = {
     {TRACE_SNAPSHOT, TRACE_SNAPSHOT_PREFIX},
     {TRACE_RECORDING, TRACE_RECORDING_PREFIX},
     {TRACE_CACHE, TRACE_CACHE_PREFIX},
 };
+
+void GetTraceFilesInDir(std::vector<FileWithTime>& fileList, TRACE_TYPE traceType)
+{
+    struct stat fileStat;
+    for (const auto &entry : std::filesystem::directory_iterator(TRACE_FILE_DEFAULT_DIR)) {
+        if (!entry.is_regular_file()) {
+            continue;
+        }
+        std::string fileName = entry.path().filename().string();
+        if (fileName.substr(0, tracePrefixMap[traceType].size()) == tracePrefixMap[traceType]) {
+            if (stat((TRACE_FILE_DEFAULT_DIR + fileName).c_str(), &fileStat) == 0) {
+                fileList.push_back({fileName, fileStat.st_ctime, static_cast<uint64_t>(fileStat.st_size)});
+            }
+        }
+    }
+    HILOG_INFO(LOG_CORE, "GetTraceFilesInDir fileList size: %{public}d.", fileList.size());
+    std::sort(fileList.begin(), fileList.end(), [](const FileWithTime& a, const FileWithTime& b) {
+        return a.ctime < b.ctime;
+    });
+}
+
+std::string RegenerateTraceFileName(const std::string& fileName, const uint64_t& firstPageTraceTime,
+    const uint64_t& traceDuration)
+{
+    std::string namePrefix;
+    auto index = fileName.find(TRACE_SNAPSHOT_PREFIX);
+    if (index == std::string::npos) {
+        return "";
+    }
+    namePrefix = fileName.substr(0, index);
+    time_t utFirstPageTraceTime;
+    if (!ConvertPageTraceTimeToUtTime(firstPageTraceTime, utFirstPageTraceTime)) {
+        HILOG_ERROR(LOG_CORE,
+            "RegenerateTraceFileName: ConvertPageTraceTimeToUtTime failed. firstPageTraceTime:(%{public}" PRIu64
+            "), utFirstPageTraceTime:(%{public}" PRIu64 ").",
+            firstPageTraceTime, static_cast<uint64_t>(utFirstPageTraceTime));
+        return "";
+    }
+    struct tm timeInfo = {};
+    char timeBuf[TIME_BUFFER_SIZE] = {0};
+    if (localtime_r(&utFirstPageTraceTime, &timeInfo) == nullptr) {
+        HILOG_ERROR(LOG_CORE, "RegenerateTraceFileName: get loacl time failed");
+        return "";
+    }
+    (void)strftime(timeBuf, TIME_BUFFER_SIZE, "%Y%m%d%H%M%S", &timeInfo);
+    std::string newName = namePrefix + TRACE_SNAPSHOT_PREFIX + std::string(timeBuf) + "@" +
+        std::to_string(firstPageTraceTime / S_TO_NS) + "-" + std::to_string(traceDuration) + ".sys";
+    return newName;
+}
+
+bool GetStartAndEndTraceUtTimeFromFileName(const std::string& fileName, uint64_t& traceStartTime,
+    uint64_t& traceEndTime)
+{
+    struct tm timeInfo = {};
+    uint32_t number = 0;
+    auto index = fileName.find(TRACE_SNAPSHOT_PREFIX);
+    if (index == std::string::npos) {
+        return false;
+    }
+    if (sscanf_s(fileName.substr(index, fileName.size() - index).c_str(), "trace_%4d%2d%2d%2d%2d%2d@%*[^-]-%u.sys",
+                 &timeInfo.tm_year, &timeInfo.tm_mon, &timeInfo.tm_mday,
+                 &timeInfo.tm_hour, &timeInfo.tm_min, &timeInfo.tm_sec,
+                 &number) != SSCANF_S_PARAMS) {
+        HILOG_ERROR(LOG_CORE, "sscanf_s failed.");
+        return false;
+    }
+    timeInfo.tm_year -= TIME_INIT;
+    timeInfo.tm_mon -= 1;
+    time_t timestamp = mktime(&timeInfo);
+    if (timestamp == -1) {
+        HILOG_ERROR(LOG_CORE, "mktime failed");
+        return false;
+    }
+    traceStartTime = static_cast<uint64_t>(timestamp);
+    traceEndTime = traceStartTime + static_cast<uint64_t>(number) / S_TO_MS;
+    return true;
+}
+}
 
 bool RemoveFile(const std::string& fileName)
 {
@@ -75,36 +154,13 @@ bool RemoveFile(const std::string& fileName)
     }
     if (remove(fileName.c_str()) == 0) {
         HILOG_INFO(LOG_CORE, "RemoveFile :: Delete %{public}s success.", fileName.c_str());
+        result = true;
     } else {
         HILOG_WARN(LOG_CORE, "RemoveFile :: Delete %{public}s failed.", fileName.c_str());
-        result = true;
     }
     flock(fd, LOCK_UN);
     close(fd);
     return result;
-}
-
-void GetTraceFilesInDir(std::vector<FileWithTime>& fileList, TRACE_TYPE traceType)
-{
-    struct stat fileStat;
-    for (const auto &entry : std::filesystem::directory_iterator(TRACE_FILE_DEFAULT_DIR)) {
-        if (!entry.is_regular_file()) {
-            continue;
-        }
-        std::string fileName = entry.path().filename().string();
-        HILOG_INFO(LOG_CORE, "GetTraceFilesInDir fileName: %{public}s.", fileName.c_str());
-        if (fileName.substr(0, tracePrefixMap[traceType].size()) == tracePrefixMap[traceType]) {
-            HILOG_INFO(LOG_CORE, "GetTraceFilesInDir check fileName: %{public}s.", fileName.c_str());
-            if (stat((TRACE_FILE_DEFAULT_DIR + fileName).c_str(), &fileStat) == 0) {
-                HILOG_INFO(LOG_CORE, "GetTraceFilesInDir psuh fileName: %{public}s.", fileName.c_str());
-                fileList.push_back({fileName, fileStat.st_ctime, static_cast<uint64_t>(fileStat.st_size)});
-            }
-        }
-    }
-    HILOG_INFO(LOG_CORE, "GetTraceFilesInDir fileList size: %{public}d.", fileList.size());
-    std::sort(fileList.begin(), fileList.end(), [](const FileWithTime& a, const FileWithTime& b) {
-        return a.ctime < b.ctime;
-    });
 }
 
 std::string GenerateTraceFileName(TRACE_TYPE traceType)
@@ -137,11 +193,8 @@ std::string GenerateTraceFileName(TRACE_TYPE traceType)
 /**
  * When the SERVICE_MODE is started, clear the remaining trace files in the folder.
 */
-void DelSnapshotTraceFile(const bool isDeleteSavedFmt, const int& keepFileCount, std::vector<TraceFileInfo>& traceFileVec)
+void DelSnapshotTraceFile(const int& keepFileCount, std::vector<TraceFileInfo>& traceFileVec)
 {
-    if (isDeleteSavedFmt) {
-        DelSavedEventsFormat();
-    }
     int vecSize = static_cast<int>(traceFileVec.size());
     if (traceFileVec.empty() || vecSize <= keepFileCount) {
         HILOG_INFO(LOG_CORE, "DelSnapshotTraceFile: no trace file need to be deleted.");
@@ -232,35 +285,40 @@ void DelSavedEventsFormat()
     }
 }
 
-void DelCacheTraceFile(std::vector<TraceFileInfo>& cacheFileVec)
+void ClearCacheTraceFileByDuration(std::vector<TraceFileInfo>& cacheFileVec)
 {
     if (cacheFileVec.empty()) {
-        HILOG_INFO(LOG_CORE, "DelCacheTraceFile: no cache file need to be deleted.");
+        HILOG_INFO(LOG_CORE, "ClearCacheTraceFileByDuration: no cache file need to be deleted.");
         return;
     }
     std::sort(cacheFileVec.begin(), cacheFileVec.end(), [](const TraceFileInfo& a, const TraceFileInfo& b) {
         return a.traceStartTime < b.traceStartTime;
     });
-    time_t currentTime;
-    time(&currentTime);
-    for (size_t i = 0; i < cacheFileVec.size(); ++i) {
-        if (cacheFileVec[i].traceEndTime < static_cast<uint64_t>(currentTime - DEFAULT_TRACE_DURATION)) {
-            if (remove(cacheFileVec[i].filename.c_str()) == 0) {
-                HILOG_INFO(LOG_CORE, "DelCacheTraceFile: delete first: %{public}s success.",
-                    cacheFileVec[i].filename.c_str());
+    uint64_t currentTime = static_cast<uint64_t>(std::time(nullptr));
+    int index = 0;
+    while (index < static_cast<int>(cacheFileVec.size())) {
+        auto it = cacheFileVec.at(index);
+        if ((it.traceEndTime < currentTime - static_cast<uint64_t>(DEFAULT_TRACE_DURATION)) ||
+            (it.traceEndTime > currentTime)) {
+            if (remove(it.filename.c_str()) == 0) {
+                HILOG_INFO(LOG_CORE, "ClearCacheTraceFileByDuration: delete first: %{public}s success.",
+                    it.filename.c_str());
             } else {
-                HILOG_ERROR(LOG_CORE, "DelOldRecordTraceFile: delete first: %{public}s failed, errno: %{public}d.",
-                    cacheFileVec[i].filename.c_str(), errno);
+                HILOG_ERROR(LOG_CORE,
+                    "ClearCacheTraceFileByDuration: delete first: %{public}s failed, errno: %{public}d.",
+                    it.filename.c_str(), errno);
             }
-            cacheFileVec.erase(cacheFileVec.begin());
+            cacheFileVec.erase(cacheFileVec.begin() + index);
+        } else {
+            ++index;
         }
     }
 }
 
-void ClearCacheTraceFile(std::vector<TraceFileInfo>& cacheFileVec, const uint64_t& fileSizeLimit)
+void ClearCacheTraceFileBySize(std::vector<TraceFileInfo>& cacheFileVec, const uint64_t& fileSizeLimit)
 {
     if (cacheFileVec.empty()) {
-        HILOG_INFO(LOG_CORE, "ClearCacheTraceFile: no cache file need to be deleted.");
+        HILOG_INFO(LOG_CORE, "ClearCacheTraceFileBySize: no cache file need to be deleted.");
         return;
     }
     std::sort(cacheFileVec.begin(), cacheFileVec.end(), [](const TraceFileInfo& a, const TraceFileInfo& b) {
@@ -272,15 +330,18 @@ void ClearCacheTraceFile(std::vector<TraceFileInfo>& cacheFileVec, const uint64_
     }
     while (totalCacheFileSize > fileSizeLimit) {
         if (cacheFileVec.empty()) {
-            HILOG_INFO(LOG_CORE, "ClearCacheTraceFile: cacheFileVec is empty.");
+            HILOG_INFO(LOG_CORE, "ClearCacheTraceFileBySize: cacheFileVec is empty.");
             return;
         }
         auto it = cacheFileVec.begin();
+        HILOG_INFO(LOG_CORE, "filename:%{public}s, fileSizeLimit:(%{public}" PRId64
+            "), totalCacheFileSize:(%{public}" PRId64 "), fileSize:(%{public}" PRId64 ").",
+            (*it).filename.c_str(), fileSizeLimit, totalCacheFileSize, (*it).fileSize);
         if (remove((*it).filename.c_str()) == 0) {
             totalCacheFileSize = totalCacheFileSize - (*it).fileSize;
-            HILOG_INFO(LOG_CORE, "ClearCacheTraceFile: delete first %{public}s success.", (*it).filename.c_str());
+            HILOG_INFO(LOG_CORE, "ClearCacheTraceFileBySize: delete first %{public}s success.", (*it).filename.c_str());
         } else {
-            HILOG_ERROR(LOG_CORE, "ClearCacheTraceFile: delete first: %{public}s failed, errno: %{public}d",
+            HILOG_ERROR(LOG_CORE, "ClearCacheTraceFileBySize: delete first: %{public}s failed, errno: %{public}d",
                 (*it).filename.c_str(), errno);
         }
         cacheFileVec.erase(it);
@@ -292,10 +353,13 @@ bool GetFileSize(const std::string& filePath, uint64_t& fileSize)
     struct stat fileInfo;
     int ret = stat(filePath.c_str(), &fileInfo);
     if (ret != 0) {
-        HILOG_ERROR(LOG_CORE, "%{public}s is not exist, ret is %{public}d.", filePath.c_str(), ret);
+        HILOG_ERROR(LOG_CORE, "Get fileSize failed, %{public}s is not exist, ret is %{public}d.",
+            filePath.c_str(), ret);
         return false;
     }
     fileSize += static_cast<uint64_t>(fileInfo.st_size);
+    HILOG_INFO(LOG_CORE, "GetFileSize: filename:%{public}s, fileSize:(%{public}" PRId64 ").",
+        filePath.c_str(), fileSize);
     return true;
 }
 
@@ -312,47 +376,17 @@ bool ConvertPageTraceTimeToUtTime(const uint64_t& pageTraceTime, time_t& utPageT
     return true;
 }
 
-std::string RegenerateTraceFileName(const std::string& fileName, const uint64_t& firstPageTraceTime, const uint64_t& traceDuration)
-{
-    char name[256] = {};
-    uint32_t bootTime = 0;
-    uint32_t duration = 0;
-    if (sscanf_s(fileName.c_str(), "%[a-z/_]trace_%*[^@]@%u[^_]%u.sys",
-        name, &bootTime, &duration) == -1) {
-        return "";
-    }
-    time_t utFirstPageTraceTime;
-    if (!ConvertPageTraceTimeToUtTime(firstPageTraceTime, utFirstPageTraceTime)) {
-        HILOG_ERROR(LOG_CORE, "RegenerateTraceFileName: ConvertPageTraceTimeToUtTime failed. firstPageTraceTime:(%{public}" PRIu64 "), utFirstPageTraceTime:(%{public}" PRIu64 ").",
-            firstPageTraceTime, static_cast<uint64_t>(utFirstPageTraceTime));
-        return "";
-    }
-    HILOG_INFO(LOG_CORE, "firstPageTraceTime:(%{public}" PRIu64 "), utFirstPageTraceTime:(%{public}" PRIu64 ").",
-            firstPageTraceTime, static_cast<uint64_t>(utFirstPageTraceTime));
-    struct tm timeInfo = {};
-    char timeBuf[TIME_BUFFER_SIZE] = {0};
-    if (localtime_r(&utFirstPageTraceTime, &timeInfo) == nullptr) {
-        HILOG_ERROR(LOG_CORE, "RegenerateTraceFileName: get loacl time failed");
-        return "";
-    }
-    (void)strftime(timeBuf, TIME_BUFFER_SIZE, "%Y%m%d%H%M%S", &timeInfo);
-    char newName[256] = {};
-    sprintf(newName, "%strace_%s@%u-%u.sys", name, timeBuf, bootTime, duration);
-    return std::string(newName);
-}
-
-bool RenameTraceFile(const std::string& fileName, std::string& newFileName, 
+bool RenameTraceFile(const std::string& fileName, std::string& newFileName,
     const uint64_t& firstPageTraceTime, const uint64_t& lastPageTraceTime)
 {
     if (firstPageTraceTime >= lastPageTraceTime) {
         HILOG_ERROR(LOG_CORE,
-            "RenameTraceFile: firstPageTraceTime is larger than lastPageTraceTime, firstPageTraceTime:(%{public}" PRIu64 "), lastPageTraceTime:(%{public}" PRIu64 ")",
+            "RenameTraceFile: firstPageTraceTime is larger than lastPageTraceTime, firstPageTraceTime:(%{public}"
+            PRIu64 "), lastPageTraceTime:(%{public}" PRIu64 ")",
             firstPageTraceTime, lastPageTraceTime);
         return false;
     }
     uint64_t traceDuration = (lastPageTraceTime - firstPageTraceTime) / MS_TO_NS;
-    HILOG_INFO(LOG_CORE, "RenameTraceFile: firstPageTraceTime:(%{public}" PRIu64 "), lastPageTraceTime:(%{public}" PRIu64 "), traceDuration:(%{public}" PRIu64 ").",
-        firstPageTraceTime, lastPageTraceTime, traceDuration);
     newFileName = RegenerateTraceFileName(fileName, firstPageTraceTime, traceDuration).c_str();
     if (newFileName == "") {
         HILOG_ERROR(LOG_CORE, "RenameTraceFile: RegenerateTraceFileName failed");
@@ -364,38 +398,7 @@ bool RenameTraceFile(const std::string& fileName, std::string& newFileName,
         return false;
     }
     HILOG_INFO(LOG_CORE, "RenameTraceFile: rename trace file success, source file:%{public}s, new file:%{public}s.",
-            fileName.c_str(), newFileName.c_str());
-    return true;
-}
-
-void ConvertLocalTimeToUt(const std::string& timeStr, uint64_t& traceStartTime)
-{
-    struct tm timeInfo = {};
-    strptime(timeStr.c_str(), "%Y%m%d%H%M%S", &timeInfo);
-    traceStartTime = static_cast<uint64_t>(mktime(&timeInfo));
-}
-
-bool GetStartAndEndTraceUtTimeFromFileName(const std::string& fileName, uint64_t& traceStartTime, uint64_t& traceEndTime)
-{
-    struct tm timeInfo = {};
-    uint32_t number = 0;
-
-    if (sscanf_s(fileName.c_str(), "trace_%4d%2d%2d%2d%2d%2d@%*[^_]%u.sys", 
-               &timeInfo.tm_year, &timeInfo.tm_mon, &timeInfo.tm_mday, 
-               &timeInfo.tm_hour, &timeInfo.tm_min, &timeInfo.tm_sec, 
-               &number) == -1) {
-        HILOG_ERROR(LOG_CORE, "sscanf_s failed.");
-        return false;
-    }
-    timeInfo.tm_year -= 1900;
-    timeInfo.tm_mon -= 1;
-    time_t timestamp = mktime(&timeInfo);
-    if (timestamp == -1) {
-        HILOG_ERROR(LOG_CORE, "mktime failed");
-        return false;
-    }
-    traceStartTime = static_cast<uint64_t>(timestamp);
-    traceEndTime = traceStartTime + static_cast<uint64_t>(number);
+        fileName.c_str(), newFileName.c_str());
     return true;
 }
 
@@ -410,29 +413,34 @@ void RefreshTraceVec(std::vector<TraceFileInfo>& traceFileVec, std::vector<Trace
     for (size_t i = 0; i < traceFileList.size(); i++) {
         TraceFileInfo traceFileInfo;
         traceFileInfo.filename = TRACE_FILE_DEFAULT_DIR + traceFileList[i].filename;
-        if (!GetStartAndEndTraceUtTimeFromFileName(traceFileInfo.filename, traceFileInfo.traceStartTime, traceFileInfo.traceEndTime)) {
+        if (!GetStartAndEndTraceUtTimeFromFileName(traceFileInfo.filename, traceFileInfo.traceStartTime,
+            traceFileInfo.traceEndTime)) {
             continue;
         }
         traceFileInfo.fileSize = traceFileList[i].fileSize;
         traceFileVec.push_back(traceFileInfo);
         HILOG_INFO(LOG_CORE,
-            "filename:%{public}s, traceStartTime:(%{public}" PRIu64 "), traceEndTime:(%{public}" PRIu64 "), filesize:(%{public}" PRIu64 ").",
-            traceFileInfo.filename.c_str(), traceFileInfo.traceStartTime, traceFileInfo.traceEndTime, traceFileInfo.fileSize);
+            "RefreshTraceVec::filename:%{public}s, traceStartTime:(%{public}" PRIu64
+            "), traceEndTime:(%{public}" PRIu64 "), filesize:(%{public}" PRIu64 ").",
+            traceFileInfo.filename.c_str(), traceFileInfo.traceStartTime,
+            traceFileInfo.traceEndTime, traceFileInfo.fileSize);
     }
     for (size_t i = 0; i < cacheFileList.size(); i++) {
         TraceFileInfo cacheFileInfo;
         cacheFileInfo.filename = TRACE_FILE_DEFAULT_DIR + cacheFileList[i].filename;
-        if (!GetStartAndEndTraceUtTimeFromFileName(cacheFileInfo.filename, cacheFileInfo.traceStartTime, cacheFileInfo.traceEndTime)) {
+        if (!GetStartAndEndTraceUtTimeFromFileName(cacheFileInfo.filename, cacheFileInfo.traceStartTime,
+            cacheFileInfo.traceEndTime)) {
             continue;
         }
         cacheFileInfo.fileSize = cacheFileList[i].fileSize;
         cacheFileVec.push_back(cacheFileInfo);
         HILOG_INFO(LOG_CORE,
-            "filename:%{public}s, traceStartTime:(%{public}" PRIu64 "), traceEndTime:(%{public}" PRIu64 "), filesize:(%{public}" PRIu64 ").",
-            cacheFileInfo.filename.c_str(), cacheFileInfo.traceStartTime, cacheFileInfo.traceEndTime, cacheFileInfo.fileSize);
+            "RefreshTraceVec::filename:%{public}s, traceStartTime:(%{public}" PRIu64
+            "), traceEndTime:(%{public}" PRIu64 "), filesize:(%{public}" PRIu64 ").",
+            cacheFileInfo.filename.c_str(), cacheFileInfo.traceStartTime,
+            cacheFileInfo.traceEndTime, cacheFileInfo.fileSize);
     }
 }
-
 } // namespace Hitrace
 } // namespace HiviewDFX
 } // namespace OHOS

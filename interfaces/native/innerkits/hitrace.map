@@ -36,7 +36,8 @@
         "OHOS::HiviewDFX::Hitrace::DumpTrace(int, unsigned long long)";
         "OHOS::HiviewDFX::Hitrace::DumpTraceOn()";
         "OHOS::HiviewDFX::Hitrace::DumpTraceOff()";
-        "OHOS::HiviewDFX::Hitrace::CacheTraceOn(uint64_t, uint64_t)";
+        "OHOS::HiviewDFX::Hitrace::CacheTraceOn(unsigned long, unsigned long)";
+        "OHOS::HiviewDFX::Hitrace::CacheTraceOn(unsigned long long, unsigned long long)";
         "OHOS::HiviewDFX::Hitrace::CacheTraceOff()";
         "OHOS::HiviewDFX::Hitrace::CloseTrace()";
         "OHOS::HiviewDFX::Hitrace::GetTraceFilesTable()";
