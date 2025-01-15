@@ -16,17 +16,48 @@
 #ifndef TRACE_FILE_UTILS_H
 #define TRACE_FILE_UTILS_H
 
+#include <map>
 #include <string>
 #include <vector>
 
 namespace OHOS {
 namespace HiviewDFX {
 namespace Hitrace {
-std::string GenerateTraceFileName(bool isSnapshot = true);
-void DelSnapshotTraceFile(const int keepFileCount = 0);
+enum TRACE_TYPE : uint8_t {
+    TRACE_SNAPSHOT = 0,
+    TRACE_RECORDING = 1,
+    TRACE_CACHE = 2,
+};
+
+struct FileWithTime {
+    std::string filename;
+    time_t ctime;
+    uint64_t fileSize;
+};
+
+struct TraceFileInfo {
+    std::string filename;
+    uint64_t traceStartTime;
+    uint64_t traceEndTime;
+    uint64_t fileSize;
+};
+
+bool RemoveFile(const std::string& fileName);
+void GetTraceFilesInDir(std::vector<FileWithTime>& fileList, TRACE_TYPE traceType);
+std::string GenerateTraceFileName(TRACE_TYPE traceType);
+void DelSnapshotTraceFile(const bool isDeleteSavedFmt, const int& keepFileCount, std::vector<TraceFileInfo>& traceFileVec);
 void DelOldRecordTraceFile(const int& fileLimit);
 void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimit);
 void DelSavedEventsFormat();
+void DelCacheTraceFile(std::vector<TraceFileInfo>& cacheFileVec);
+void ClearCacheTraceFile(std::vector<TraceFileInfo>& cacheFileVec, const uint64_t& fileSizeLimit);
+bool GetFileSize(const std::string& filePath, uint64_t& fileSize);
+bool ConvertPageTraceTimeToUtTime(const uint64_t& pageTraceTime, time_t& utPageTraceTime);
+std::string RegenerateTraceFileName(const std::string& fileName, const uint64_t& firstPageTraceTime, const uint64_t& traceDuration);
+bool RenameTraceFile(const std::string& fileName, std::string& newFileName, const uint64_t& firstPageTraceTime, const uint64_t& lastPageTraceTime);
+void ConvertLocalTimeToUt(const std::string& timeStr, uint64_t& traceStartTime);
+bool GetStartAndEndTraceUtTimeFromFileName(const std::string& fileName, uint64_t& traceStartTime, uint64_t& traceEndTime);
+void RefreshTraceVec(std::vector<TraceFileInfo>& traceFileVec, std::vector<TraceFileInfo>& cacheFileVec);
 } // namespace HiTrace
 } // namespace HiviewDFX
 } // namespace OHOS

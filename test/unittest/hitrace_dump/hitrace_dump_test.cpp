@@ -386,6 +386,46 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_008, TestSize.Level0)
 }
 
 /**
+ * @tc.name: DumpTraceTest_009
+ * @tc.desc: Test DumpTrace() in cache_on is opening.
+ * The no arg version DumpTrace() is implicitly tested in other tests.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpTraceTest_009, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOn(800, 5) == TraceErrorCode::SUCCESS);
+    sleep(8);
+    ASSERT_TRUE(CacheTraceOff() == TraceErrorCode::SUCCESS);
+    sleep(2);
+    TraceRetInfo ret = DumpTrace();
+    ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
+    for (int i = 0; i < ret.outputFiles.size(); i++) {
+        GTEST_LOG_(INFO) << "outputFiles: %s" << ret.outputFiles[i].c_str();
+    }
+    ASSERT_TRUE(ret.outputFiles.size() == 3);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOff() == TraceErrorCode::WRONG_TRACE_MODE);
+}
+
+/**
+ * @tc.name: DumpTraceTest_010
+ * @tc.desc: Test DumpTrace() in cache_on is opening.
+ * The no arg version DumpTrace() is implicitly tested in other tests.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpTraceTest_010, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
+    ASSERT_TRUE(CacheTraceOff() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
  * @tc.name: DumpForServiceMode_001
  * @tc.desc: The correct usage of grasping trace in SERVICE_MODE.
  * @tc.type: FUNC

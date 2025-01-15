@@ -70,11 +70,15 @@ constexpr uint16_t MAGIC_NUMBER = 57161;
 constexpr uint16_t VERSION_NUMBER = 1;
 constexpr uint8_t FILE_RAW_TRACE = 0;
 constexpr uint8_t HM_FILE_RAW_TRACE = 1;
+constexpr uint64_t DEFAULT_TRACE_SLIICE_DURATION = 10;
+constexpr uint64_t DEFAULT_TOTAL_CACHE_FILE_SIZE = 800;
 constexpr int UNIT_TIME = 100000;
 constexpr int ALIGNMENT_COEFFICIENT = 4;
 
 const int DEFAULT_BUFFER_SIZE = 12 * 1024;
 const int DEFAULT_FILE_SIZE = 100 * 1024;
+const int DEFAULT_CACHE_FILE_SIZE = 150;
+const int CACHE_TRACE_LOOP_SLEEP_TIME = 1;
 #if defined(SNAPSHOT_TRACEBUFFER_SIZE) && (SNAPSHOT_TRACEBUFFER_SIZE != 0)
 const int HM_DEFAULT_BUFFER_SIZE = SNAPSHOT_TRACEBUFFER_SIZE;
 #else
@@ -82,9 +86,10 @@ const int HM_DEFAULT_BUFFER_SIZE = 144 * 1024;
 #endif
 const int SAVED_CMDLINES_SIZE = 3072; // 3M
 const int KB_PER_MB = 1024;
+const int BYTE_PER_MB = 1024 * 1024;
 constexpr uint64_t S_TO_NS = 1000000000;
 constexpr uint64_t S_TO_MS = 1000;
-constexpr uint32_t MAX_RATIO_UNIT = 1000;
+constexpr int32_t MAX_RATIO_UNIT = 1000;
 const int MAX_NEW_TRACE_FILE_LIMIT = 5;
 const int JUDGE_FILE_EXIST = 10;  // Check whether the trace file exists every 10 times.
 const int SNAPSHOT_FILE_MAX_COUNT = 20;
@@ -124,6 +129,7 @@ struct PageHeader {
 struct ChildProcessRet {
     uint8_t dumpStatus;
     uint64_t traceStartTime;
+    uint64_t traceEndTime;
 };
 
 #ifndef PAGE_SIZE
@@ -134,7 +140,10 @@ const int BUFFER_SIZE = 256 * PAGE_SIZE; // 1M
 
 std::atomic<bool> g_dumpFlag(false);
 std::atomic<bool> g_dumpEnd(true);
+std::atomic<bool> g_cacheFlag(false);
+std::atomic<bool> g_cacheEnd(true);
 std::mutex g_traceMutex;
+std::mutex g_cacheTraceMutex;
 
 bool g_serviceThreadIsStart = false;
 uint64_t g_sysInitParamTags = 0;
@@ -148,14 +157,29 @@ int g_newTraceFileLimit = 0;
 int g_writeFileLimit = 0;
 bool g_needGenerateNewTraceFile = false;
 bool g_needLimitFileSize = true;
+uint64_t g_totalFileSizeLimit = 0;
+uint64_t g_sliceMaxDuration = 0;
 uint64_t g_traceStartTime = 0;
 uint64_t g_traceEndTime = std::numeric_limits<uint64_t>::max(); // in nano seconds
-uint64_t g_firstPageTimestamp = 0;
+uint64_t g_firstPageTimestamp = std::numeric_limits<uint64_t>::max();
+uint64_t g_lastPageTimestamp = 0;
+uint64_t g_utDestTraceStartTime = 0;
+uint64_t g_utDestTraceEndTime = 0;
 std::atomic<uint8_t> g_dumpStatus(TraceErrorCode::UNSET);
 std::vector<std::string> g_tags{};
+std::vector<TraceFileInfo> g_traceFileVec{};
+std::vector<TraceFileInfo> g_cacheFileVec{};
+pid_t g_cacheThreadTid = 0;
 
 TraceParams g_currentTraceParams = {};
 std::shared_ptr<TraceJsonParser> g_traceJsonParser = nullptr;
+volatile sig_atomic_t interrupt_dump = 0;
+
+void SignalWaker(int signum)
+{
+    interrupt_dump = 1;
+    HILOG_INFO(LOG_CORE, "dump signal, wake dump trace thread and output current.");
+}
 
 std::string GetFilePath(const std::string &fileName)
 {
@@ -560,6 +584,10 @@ void GetFileSizeThresholdAndTraceTime(bool &isCpuRaw, uint8_t contentType, uint6
         HILOG_INFO(LOG_CORE, "traceStartTime:(%{public}" PRIu64 "), traceEndTime:(%{public}" PRIu64 ").",
             traceStartTime, traceEndTime);
     }
+    if (g_cacheFlag) {
+        fileSizeThreshold = DEFAULT_CACHE_FILE_SIZE * KB_PER_MB;
+        return;
+    }
     if (g_currentTraceParams.fileSize != 0) {
         fileSizeThreshold = g_currentTraceParams.fileSize * KB_PER_MB;
     }
@@ -630,15 +658,22 @@ bool WriteFile(uint8_t contentType, const std::string &src, int outFd, const std
                 HILOG_ERROR(LOG_CORE, "Failed to memcpy g_buffer to pageTraceTime.");
                 break;
             }
-            if (UNEXPECTANTLY(!printFirstPageTime) && isCpuRaw) {
-                HILOG_INFO(LOG_CORE, "First page trace time:(%{public}" PRIu64 ")", pageTraceTime);
-                printFirstPageTime = true;
-                g_firstPageTimestamp = pageTraceTime;
+            if (isCpuRaw) {
+                g_lastPageTimestamp = std::max(pageTraceTime, g_lastPageTimestamp);
+                // g_lastPageTimestamp = pageTraceTime;
+                if (UNEXPECTANTLY(!printFirstPageTime)) {
+                    HILOG_INFO(LOG_CORE, "First page trace time:(%{public}" PRIu64 ")", pageTraceTime);
+                    printFirstPageTime = true;
+                    g_firstPageTimestamp = std::min(g_firstPageTimestamp, pageTraceTime);
+                    // g_firstPageTimestamp = pageTraceTime;
+                }
             }
 
             if (traceEndTime < pageTraceTime) {
                 endFlag = true;
-                readBytes = 0;
+                if (g_firstPageTimestamp != pageTraceTime) {
+                    bytes += readBytes;  
+                }
                 HILOG_INFO(LOG_CORE,
                     "Current pageTraceTime:(%{public}" PRIu64 ") is larger than traceEndTime:(%{public}" PRIu64 ")",
                     pageTraceTime, traceEndTime);
@@ -807,11 +842,13 @@ bool HmWriteCpuRawInner(int outFd, const std::string &outputFile)
 
 bool WriteCpuRawInner(int outFd, const std::string &outputFile)
 {
+    HILOG_ERROR(LOG_CORE,"WriteCpuRawInner begin");
     int cpuNums = GetCpuProcessors();
     uint8_t type = CONTENT_TYPE_CPU_RAW;
     for (int i = 0; i < cpuNums; i++) {
         std::string src = g_traceRootPath + "per_cpu/cpu" + std::to_string(i) + "/trace_pipe_raw";
         if (!WriteFile(static_cast<uint8_t>(type + i), src, outFd, outputFile)) {
+            HILOG_ERROR(LOG_CORE,"WriteCpuRawInner return false");
             return false;
         }
     }
@@ -843,12 +880,12 @@ bool WriteTgids(int outFd, const std::string &outputFile)
     return WriteFile(CONTENT_TYPE_TGIDS, tgidsPath, outFd, outputFile);
 }
 
-bool GenerateNewFile(int &outFd, std::string &outPath)
+bool GenerateNewFile(int &outFd, std::string &outPath, TRACE_TYPE traceType)
 {
     if (access(outPath.c_str(), F_OK) == 0) {
         return true;
     }
-    std::string outputFileName = GenerateTraceFileName(false);
+    std::string outputFileName = GenerateTraceFileName(traceType);
     outPath = CanonicalizeSpecPath(outputFileName.c_str());
     outFd = open(outPath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644:-rw-r--r--
     if (outFd < 0) {
@@ -861,6 +898,144 @@ bool GenerateNewFile(int &outFd, std::string &outPath)
     }
     g_needGenerateNewTraceFile = true;
     return true;
+}
+
+bool SetFileInfo(const std::string outPath, const uint64_t& firstPageTimestamp, const uint64_t& lastPageTimestamp, TraceFileInfo& traceFileInfo)
+{
+    std::string newFileName;
+    if (!RenameTraceFile(outPath, newFileName, firstPageTimestamp, lastPageTimestamp)) {
+        HILOG_INFO(LOG_CORE, "rename failed, outPath: %{public}s.", outPath.c_str());
+        return false;
+    }
+    time_t firstPageTime = 0;
+    time_t lastPageTime = 0;
+    if (!ConvertPageTraceTimeToUtTime(firstPageTimestamp, firstPageTime) ||
+        !ConvertPageTraceTimeToUtTime(lastPageTimestamp, lastPageTime)) {
+        return false;
+    }
+    uint64_t traceFileSize = 0;
+    if (!GetFileSize(newFileName, traceFileSize)) {
+        return false;
+    }
+    traceFileInfo.filename = newFileName;
+    traceFileInfo.traceStartTime = static_cast<uint64_t>(firstPageTime);
+    traceFileInfo.traceEndTime = static_cast<uint64_t>(lastPageTime);
+    traceFileInfo.fileSize = traceFileSize;
+    return true;
+}
+
+std::vector<std::string> SearchTraceFiles(const uint64_t& inputTraceStartTime, const uint64_t& inputTraceEndTime)
+{
+    HILOG_INFO(LOG_CORE, "inputTraceStartTime:(%{public}" PRIu64 "), inputTraceEndTime: (%{public}" PRIu64 ").",
+        inputTraceStartTime, inputTraceEndTime);
+    std::vector<std::string> outputFiles;
+    if (!g_cacheFileVec.empty()) {
+        for (auto it = g_cacheFileVec.begin(); it != g_cacheFileVec.end(); it++) {
+            HILOG_INFO(LOG_CORE, "traceStartTime:(%{public}" PRIu64 "), traceEndTime: (%{public}" PRIu64 ").",
+                (*it).traceStartTime, (*it).traceEndTime);
+            if(((*it).traceStartTime >= inputTraceStartTime && (*it).traceStartTime <= inputTraceEndTime) ||
+               ((*it).traceEndTime >= inputTraceStartTime && (*it).traceEndTime <= inputTraceEndTime) ||
+               ((*it).traceStartTime <= inputTraceStartTime && (*it).traceEndTime >= inputTraceEndTime)) {
+                outputFiles.push_back((*it).filename);
+                HILOG_INFO(LOG_CORE, "Push cache file: %{public}s into outputFiles.", (*it).filename.c_str());
+            }
+        }
+    }
+    if (!g_traceFileVec.empty()) {
+        for (auto it = g_traceFileVec.begin(); it != g_traceFileVec.end(); it++) {
+            if(((*it).traceStartTime >= inputTraceStartTime && (*it).traceStartTime <= inputTraceEndTime) ||
+               ((*it).traceEndTime >= inputTraceStartTime && (*it).traceEndTime <= inputTraceEndTime) ||
+               ((*it).traceStartTime <= inputTraceStartTime && (*it).traceEndTime >= inputTraceEndTime)) {
+                outputFiles.push_back((*it).filename);
+                HILOG_INFO(LOG_CORE, "Push trace file: %{public}s into outputFiles.", (*it).filename.c_str());
+            }
+        }
+    }
+    return outputFiles;
+}
+
+bool CacheTraceLoop(const std::string &outputFileName)
+{
+    std::signal(SIGUSR1, SignalWaker);
+    std::unique_lock<std::mutex> lock(g_cacheTraceMutex);
+    int fileSizeThreshold = DEFAULT_CACHE_FILE_SIZE * BYTE_PER_MB;
+    g_firstPageTimestamp = UINT64_MAX;
+    g_lastPageTimestamp = 0;
+    g_outputFileSize = 0;
+    std::string outPath = CanonicalizeSpecPath(outputFileName.c_str());
+    int outFd = open(outPath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644:-rw-r--r--
+    if (outFd < 0) {
+        HILOG_ERROR(LOG_CORE, "open %{public}s failed, errno: %{public}d.", outPath.c_str(), errno);
+        return false;
+    }
+    MarkClockSync(g_traceRootPath);
+    struct TraceFileHeader header;
+    GetArchWordSize(header);
+    GetCpuNums(header);
+    if (IsHmKernel()) {
+        header.fileType = HM_FILE_RAW_TRACE;
+    }
+    uint32_t sliceDuration = 0;
+    do {
+        interrupt_dump = 0;
+        g_needGenerateNewTraceFile = false;
+        write(outFd, reinterpret_cast<char *>(&header), sizeof(header));
+        WriteEventsFormat(outFd, outPath);
+        while (g_cacheFlag) {
+            if (g_outputFileSize > fileSizeThreshold) {
+                break;
+            }
+            sleep(CACHE_TRACE_LOOP_SLEEP_TIME);
+            HILOG_ERROR(LOG_CORE,"WriteCpuRaw begin");
+            if (!WriteCpuRaw(outFd, outPath)) {
+                break;
+            }
+            HILOG_ERROR(LOG_CORE,"WriteCpuRaw end");
+            sliceDuration += CACHE_TRACE_LOOP_SLEEP_TIME;
+            if (sliceDuration >= g_sliceMaxDuration || interrupt_dump == 1) {
+                sliceDuration = 0;
+                break;
+            }
+        }
+        WriteCmdlines(outFd, outPath);
+        WriteTgids(outFd, outPath);
+        WriteHeaderPage(outFd, outPath);
+        WritePrintkFormats(outFd, outPath);
+        WriteKallsyms(outFd);
+        if (!GenerateNewFile(outFd, outPath, TRACE_CACHE)) {
+            HILOG_INFO(LOG_CORE, "CacheTraceLoop access file:%{public}s failed, errno: %{public}d.",
+                outPath.c_str(), errno);
+            close(outFd);
+            return false;
+        }
+    } while (g_needGenerateNewTraceFile);
+    TraceFileInfo traceFileInfo;
+    if (!SetFileInfo(outPath, g_firstPageTimestamp, g_lastPageTimestamp, traceFileInfo)) {
+        RemoveFile(outPath);
+        return false;
+    }
+    g_cacheFileVec.push_back(traceFileInfo);
+    close(outFd);
+    return true;
+}
+
+void ProcessCacheTask()
+{
+    const std::string threadName = "CacheTraceTask";
+    prctl(PR_SET_NAME, threadName.c_str());
+    g_cacheThreadTid = gettid();
+    HILOG_INFO(LOG_CORE, "ProcessCacheTask: trace cache thread start, tid = %{public}d.", g_cacheThreadTid);
+    while (g_cacheFlag) {
+        ClearCacheTraceFile(g_cacheFileVec, g_totalFileSizeLimit);
+        std::string outputFileName = GenerateTraceFileName(TRACE_CACHE);
+        if (CacheTraceLoop(outputFileName)) {
+            HILOG_INFO(LOG_CORE, "ProcessCacheTask: save cache file.");
+        } else {
+            break;
+        }
+    }
+    g_cacheEnd = true;
+    HILOG_INFO(LOG_CORE, "ProcessCacheTask: trace cache thread exit.");
 }
 
 bool DumpTraceLoop(const std::string &outputFileName, bool isLimited)
@@ -902,7 +1077,7 @@ bool DumpTraceLoop(const std::string &outputFileName, bool isLimited)
         WriteHeaderPage(outFd, outPath);
         WritePrintkFormats(outFd, outPath);
         WriteKallsyms(outFd);
-        if (!GenerateNewFile(outFd, outPath)) {
+        if (!GenerateNewFile(outFd, outPath, TRACE_RECORDING)) {
             HILOG_INFO(LOG_CORE, "DumpTraceLoop access file:%{public}s failed, errno: %{public}d.",
                 outPath.c_str(), errno);
             close(outFd);
@@ -938,7 +1113,7 @@ void ProcessDumpTask()
     if (g_currentTraceParams.fileSize == 0 && IsRootVersion()) {
         g_needLimitFileSize = false;
         std::string outputFileName = g_currentTraceParams.outputFile.empty() ?
-                                     GenerateTraceFileName(false) : g_currentTraceParams.outputFile;
+                                     GenerateTraceFileName(TRACE_RECORDING) : g_currentTraceParams.outputFile;
         if (DumpTraceLoop(outputFileName, g_needLimitFileSize)) {
             g_outputFilesForCmd.push_back(outputFileName);
         }
@@ -952,7 +1127,7 @@ void ProcessDumpTask()
             ClearOldTraceFile(g_outputFilesForCmd, g_currentTraceParams.fileLimit);
         }
         // Generate file name
-        std::string outputFileName = GenerateTraceFileName(false);
+        std::string outputFileName = GenerateTraceFileName(TRACE_RECORDING);
         if (DumpTraceLoop(outputFileName, true)) {
             g_outputFilesForCmd.push_back(outputFileName);
         } else {
@@ -961,29 +1136,6 @@ void ProcessDumpTask()
     }
     HILOG_INFO(LOG_CORE, "ProcessDumpTask: trace dump thread exit.");
     g_dumpEnd = true;
-}
-
-void SearchFromTable(std::vector<std::string> &outputFiles, int nowSec)
-{
-    const int maxInterval = 30;
-    const int agingTime = 30 * 60;
-
-    for (auto iter = g_traceFilesTable.begin(); iter != g_traceFilesTable.end();) {
-        if (nowSec - iter->second >= agingTime) {
-            // delete outdated trace file
-            if (access(iter->first.c_str(), F_OK) == 0) {
-                remove(iter->first.c_str());
-                HILOG_INFO(LOG_CORE, "delete old %{public}s file success.", iter->first.c_str());
-            }
-            iter = g_traceFilesTable.erase(iter);
-            continue;
-        }
-
-        if (nowSec - iter->second <= maxInterval) {
-            outputFiles.push_back(iter->first);
-        }
-        iter++;
-    }
 }
 
 bool ReadRawTrace(std::string &outputFileName)
@@ -1084,6 +1236,8 @@ bool EpollWaitforChildProcess(pid_t &pid, int &pipefd)
     read(pipefd, &retVal, sizeof(retVal));
     g_dumpStatus = retVal.dumpStatus;
     g_firstPageTimestamp = retVal.traceStartTime;
+    g_lastPageTimestamp = retVal.traceEndTime;
+
     close(pipefd);
     close(epollfd);
     if (waitpid(pid, nullptr, 0) <= 0) {
@@ -1100,7 +1254,7 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
         return TraceErrorCode::PIPE_CREATE_ERROR;
     }
 
-    std::string outputFileName = GenerateTraceFileName();
+    std::string outputFileName = GenerateTraceFileName(TRACE_SNAPSHOT);
     std::string reOutPath = CanonicalizeSpecPath(outputFileName.c_str());
     g_dumpStatus = TraceErrorCode::UNSET;
     /*Child process handles task, Father process wait.*/
@@ -1126,12 +1280,13 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
             HILOG_WARN(LOG_CORE, "DumpTraceInner: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
         }
         if ((!IsRootVersion()) || g_traceJsonParser->GetSnapShotFileAge()) {
-            DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT);
+            DelSnapshotTraceFile(false, SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
         }
         HILOG_DEBUG(LOG_CORE, "%{public}s exit.", processName.c_str());
         ChildProcessRet retVal;
         retVal.dumpStatus = g_dumpStatus;
         retVal.traceStartTime = g_firstPageTimestamp;
+        retVal.traceEndTime = g_lastPageTimestamp;
         write(pipefd[1], &retVal, sizeof(retVal));
         _exit(EXIT_SUCCESS);
     } else {
@@ -1157,12 +1312,13 @@ TraceErrorCode DumpTraceInner(std::vector<std::string> &outputFiles)
     }
 
     HILOG_INFO(LOG_CORE, "Output: %{public}s.", reOutPath.c_str());
-    struct timeval now = {0, 0};
-    gettimeofday(&now, nullptr);
-    int nowSec = now.tv_sec;
-    SearchFromTable(outputFiles, nowSec);
-    outputFiles.push_back(outputFileName);
-    g_traceFilesTable.push_back({outputFileName, nowSec});
+    TraceFileInfo traceFileInfo;
+    if (!SetFileInfo(reOutPath, g_firstPageTimestamp, g_lastPageTimestamp, traceFileInfo)) {
+        RemoveFile(reOutPath);
+        return TraceErrorCode::WRITE_TRACE_INFO_ERROR;
+    }
+    g_traceFileVec.push_back(traceFileInfo);
+    outputFiles = SearchTraceFiles(g_utDestTraceStartTime, g_utDestTraceEndTime);
     return TraceErrorCode::SUCCESS;
 }
 
@@ -1460,6 +1616,8 @@ TraceErrorCode OpenTrace(const std::vector<std::string> &tagGroups)
     if (!g_traceJsonParser->ParseTraceJson(TRACE_SNAPSHOT_FILE_AGE)) {
         HILOG_WARN(LOG_CORE, "OpenTrace: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
     }
+    RefreshTraceVec(g_traceFileVec, g_cacheFileVec);
+    DelCacheTraceFile(g_cacheFileVec);
     PreWriteEventsFormat(traceFormats);
     if (!IsHmKernel() && !g_serviceThreadIsStart) {
         // open SERVICE_MODE monitor thread
@@ -1521,6 +1679,53 @@ TraceErrorCode OpenTrace(const std::string &args)
     return ret;
 }
 
+TraceErrorCode CacheTraceOn(uint64_t totalFileSize, uint64_t sliceMaxDuration)
+{
+    std::lock_guard<std::mutex> lock(g_traceMutex);
+    if (g_traceMode != SERVICE_MODE) {
+        HILOG_ERROR(LOG_CORE, "CacheTraceOn: WRONG_TRACE_MODE, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
+        return WRONG_TRACE_MODE;
+    }
+    if (!g_cacheEnd) {
+        HILOG_ERROR(LOG_CORE, "CacheTraceOn: cache trace is dumping now.");
+        return WRONG_TRACE_MODE;
+    }
+
+    if (totalFileSize == 0) {
+        totalFileSize = DEFAULT_TOTAL_CACHE_FILE_SIZE;
+    }
+    if (sliceMaxDuration == 0) {
+        sliceMaxDuration = DEFAULT_TRACE_SLIICE_DURATION;
+    }
+
+    g_totalFileSizeLimit = totalFileSize * BYTE_PER_MB;
+    g_sliceMaxDuration = sliceMaxDuration;
+    g_cacheFlag = true;
+    g_cacheEnd = false;
+    auto it = []() {
+        ProcessCacheTask();
+    };
+    std::thread task(it);
+    task.detach();
+    HILOG_INFO(LOG_CORE, "Caching trace on.");
+    return SUCCESS;
+}
+
+TraceErrorCode CacheTraceOff()
+{
+    std::lock_guard<std::mutex> lock(g_traceMutex);
+    if (g_traceMode != SERVICE_MODE) {
+        HILOG_ERROR(LOG_CORE, "CacheTraceOff: WRONG_TRACE_MODE, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
+        return WRONG_TRACE_MODE;
+    }
+    g_cacheFlag = false;
+    while (!g_cacheEnd) {
+        usleep(UNIT_TIME);
+    }
+    HILOG_INFO(LOG_CORE, "Caching trace off.");
+    return SUCCESS;
+}
+
 TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
 {
     std::unique_lock<std::mutex> lock(g_traceMutex);
@@ -1531,6 +1736,43 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     if (g_traceMode != SERVICE_MODE) {
         HILOG_ERROR(LOG_CORE, "DumpTrace: WRONG_TRACE_MODE, g_traceMode:%{public}d.", static_cast<int>(g_traceMode));
         ret.errorCode = WRONG_TRACE_MODE;
+        return ret;
+    }
+
+    if (utTraceEndTime == 0) {
+        time_t currentTime;
+        time(&currentTime);
+        g_utDestTraceEndTime = static_cast<uint64_t>(currentTime);
+    } else {
+        g_utDestTraceEndTime = utTraceEndTime;
+    }
+    if (maxDuration == 0) {
+        maxDuration = DEFAULT_FULL_TRACE_LENGTH;
+    }
+    if (g_utDestTraceEndTime < static_cast<uint64_t>(maxDuration)) {
+        g_utDestTraceStartTime = 0;
+    } else {
+        g_utDestTraceStartTime = g_utDestTraceEndTime - static_cast<uint64_t>(maxDuration);
+    }
+    HILOG_INFO(LOG_CORE, "g_utDestTraceStartTime:(%{public}" PRIu64 "), g_utDestTraceEndTime:(%{public}" PRIu64 ").",
+        g_utDestTraceStartTime, g_utDestTraceEndTime);
+    
+    if (UNEXPECTANTLY(g_cacheFlag)) {
+        if (g_cacheThreadTid > 0) {
+            kill(g_cacheThreadTid, SIGUSR1);
+        }
+        HILOG_INFO(LOG_CORE, "DumpTrace: Trace is caching, get cache file.");
+        std::unique_lock<std::mutex> lock(g_cacheTraceMutex);
+        ret.outputFiles = SearchTraceFiles(g_utDestTraceStartTime, g_utDestTraceEndTime);
+        if (ret.outputFiles.empty()) {
+            HILOG_ERROR(LOG_CORE, "DumpTrace: Trace is caching, search file failed.");
+            ret.errorCode = OUT_OF_TIME;
+        } else {
+            for (const auto& file: ret.outputFiles) {
+                HILOG_INFO(LOG_CORE, "dumptrace file is %{public}s.", file.c_str());
+            }
+            ret.errorCode = SUCCESS;
+        }
         return ret;
     }
     if (!CheckServiceRunning()) {
@@ -1546,15 +1788,17 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
         return ret;
     }
     g_firstPageTimestamp = UINT64_MAX;
-    uint32_t committedDuration = maxDuration == 0 ? DEFAULT_FULL_TRACE_LENGTH :
-        std::min(maxDuration, DEFAULT_FULL_TRACE_LENGTH);
+    g_lastPageTimestamp = 0;
+    uint32_t committedDuration = static_cast<uint32_t>(maxDuration == 0 ? DEFAULT_FULL_TRACE_LENGTH :
+        std::min(maxDuration, DEFAULT_FULL_TRACE_LENGTH));
     ret.errorCode = DumpTraceInner(ret.outputFiles);
     if (g_traceEndTime <= g_firstPageTimestamp) {
         ret.coverRatio = 0;
     } else {
-        ret.coverDuration = static_cast<uint32_t>(std::min(
-            (g_traceEndTime - g_firstPageTimestamp) * S_TO_MS / S_TO_NS, committedDuration * S_TO_MS));
-        ret.coverRatio = (g_traceEndTime - g_firstPageTimestamp) * MAX_RATIO_UNIT / S_TO_NS / committedDuration;
+        ret.coverDuration = static_cast<int32_t>(std::min((g_traceEndTime - g_firstPageTimestamp) *
+            S_TO_MS / S_TO_NS, committedDuration * S_TO_MS));
+        ret.coverRatio = static_cast<int32_t>((g_traceEndTime - g_firstPageTimestamp) *
+            MAX_RATIO_UNIT / S_TO_NS / committedDuration);
     }
     if (ret.coverRatio > MAX_RATIO_UNIT) {
         ret.coverRatio = MAX_RATIO_UNIT;
@@ -1626,9 +1870,14 @@ TraceErrorCode CloseTrace()
     g_traceMode = CLOSE;
     // Waiting for the data drop task to end
     g_dumpFlag = false;
+    g_cacheFlag = false;
     while (!g_dumpEnd) {
         usleep(UNIT_TIME);
         g_dumpFlag = false;
+    }
+    while (!g_cacheEnd) {
+        usleep(UNIT_TIME);
+        g_cacheFlag = false;
     }
     OHOS::system::SetParameter(TRACE_KEY_APP_PID, "-1");
 

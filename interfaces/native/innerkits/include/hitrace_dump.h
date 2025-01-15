@@ -51,8 +51,8 @@ enum TraceMode : uint8_t {
 struct TraceRetInfo {
     TraceErrorCode errorCode;
     std::vector<std::string> outputFiles;
-    int32_t coverRatio = 0;
-    int32_t coverDuration = 0;
+    uint32_t coverRatio = 0;
+    uint32_t coverDuration = 0;
     std::vector<std::string> tags;
 };
 
@@ -99,6 +99,18 @@ TraceErrorCode DumpTraceOn();
  * End the periodic disk drop task.
 */
 TraceRetInfo DumpTraceOff();
+
+/**
+ * Enable sub threads to periodically cache service mode data
+ * End caching with CacheTraceOff()
+ * DumpTrace() function call during the caching phase will return corresponding cache files.
+*/
+TraceErrorCode CacheTraceOn(uint64_t totalFileSize = 0, uint64_t sliceMaxDuration = 0);
+
+/**
+ * End the periodic cache task.
+*/
+TraceErrorCode CacheTraceOff();
 
 /**
  * Turn off trace mode.
