@@ -480,38 +480,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
     ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
 }
 
-/**
- * @tc.name: DumpTraceTest_012
- * @tc.desc: Test CacheTraceOn() is opening, then calling DumpTraceOn and DumpTraceOff.
- * The no arg version DumpTrace() is implicitly tested in other tests.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpTraceTest_012, TestSize.Level0)
-{
-    const std::vector<std::string> tagGroups = {"default"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
-    TraceRetInfo ret = DumpTraceOff();
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::WRONG_TRACE_MODE);
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
 
-/**
- * @tc.name: DumpTraceTest_013
- * @tc.desc: Test CacheTraceOn() when OpenTrace is not ruinng and CacheTraceOff() when CloseTrace is runing.
- * The no arg version DumpTrace() is implicitly tested in other tests.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpTraceTest_013, TestSize.Level0)
-{
-    const std::vector<std::string> tagGroups = {"default"};
-    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(CacheTraceOff() == TraceErrorCode::WRONG_TRACE_MODE);
-}
 
 /**
  * @tc.name: DumpTraceTest_014
@@ -552,21 +521,6 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_015, TestSize.Level0)
     if (fileList.empty()) {
         ASSERT_LT(GetTotalSizeFromDir(fileList), 6 * BYTE_PER_MB); // aging file in 6MB
     }
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
-
-/**
- * @tc.name: DumpTraceTest_016
- * @tc.desc: Test runing CacheTraceOn() twice
- * The no arg version DumpTrace() is implicitly tested in other tests.
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpTraceTest_016, TestSize.Level0)
-{
-    const std::vector<std::string> tagGroups = {"default"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
@@ -686,6 +640,78 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_006, TestSize.Level0)
     OHOS::system::SetParameter("debug.hitrace.tags.enableflags", std::to_string(0));
     ASSERT_TRUE(DumpTrace().errorCode == TraceErrorCode::TRACE_IS_OCCUPIED);
 
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_007
+ * @tc.desc: Test CacheTraceOn() is opening, then calling DumpTraceOn and DumpTraceOff.
+ * The no arg version DumpTrace() is implicitly tested in other tests.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_007, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
+    TraceRetInfo ret = DumpTraceOff();
+    ASSERT_TRUE(ret.errorCode == TraceErrorCode::WRONG_TRACE_MODE);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_008
+ * @tc.desc: Test runing CacheTraceOn() repeatedly
+ * The no arg version DumpTrace() is implicitly tested in other tests.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_008, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_009
+ * @tc.desc: Test CacheTraceOff() when CloseTrace is finish.
+ * The no arg version DumpTrace() is implicitly tested in other tests.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_009, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(CacheTraceOff() == TraceErrorCode::WRONG_TRACE_MODE);
+}
+
+/**
+ * @tc.name: DumpForServiceMode_010
+ * @tc.desc: Test whether cache trace file limit is valid
+ * The no arg version DumpTrace() is implicitly tested in other tests.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, DumpForServiceMode_010, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"default"};
+    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
+    // total cache filesize limit: 800MB, sliceduration: 20s
+    ASSERT_TRUE(CacheTraceOn(800, 20) == TraceErrorCode::SUCCESS);
+    sleep(20); // wait 20s
+    TraceRetInfo ret = DumpTrace();
+    ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
+    std::vector<FileWithTime> fileList = GetTraceFilesInDir(TRACE_CACHE);
+    ASSERT_GE(fileList.size(), 0);
+    for (int i = 0; i < fileList.size(); i++) {
+        GTEST_LOG_(INFO) << "file: " << fileList[i].filename.c_str() << ", size: " << fileList[i].fileSize;
+        ASSERT_LE(fileList[i].fileSize, 17 * BYTE_PER_MB); // 17: single cache trace file max size limit(MB)
+    }
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
