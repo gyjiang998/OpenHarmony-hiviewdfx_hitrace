@@ -190,40 +190,77 @@ void HitraceDumpTest::SetUp()
 
 /**
  * @tc.name: GetTraceModeTest_001
- * @tc.desc: test GetTraceMode() service mode
+ * @tc.desc: test trace state for OpenTrace and CloseTrace
  * @tc.type: FUNC
  */
 HWTEST_F(HitraceDumpTest, GetTraceModeTest_001, TestSize.Level0)
 {
-    // check service mode
+    // check OpenTrace(tagGroup)
     const std::vector<std::string> tagGroups = {"scene_performance"};
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-    TraceMode serviceMode = GetTraceMode();
-    ASSERT_TRUE(serviceMode == TraceMode::SERVICE_MODE);
+    uint8_t traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::OPEN);
 
-    // check close mode
+    // check close trace
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-    TraceMode closeMode = GetTraceMode();
-    ASSERT_TRUE(closeMode == TraceMode::CLOSE);
+    traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::CLOSE);
+
+    // check OpenTrace(args)
+    std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
+    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
+    traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::OPEN);
+
+    // check close trace
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+    traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::CLOSE);
 }
 
 /**
  * @tc.name: GetTraceModeTest_002
- * @tc.desc: test GetTraceMode() cmd mode
+ * @tc.desc: test trace state for RecordOn and RecordOff
  * @tc.type: FUNC
  */
 HWTEST_F(HitraceDumpTest, GetTraceModeTest_002, TestSize.Level0)
 {
-    // check cmd mode
-    std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
-    ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
-    TraceMode cmdMode = GetTraceMode();
-    ASSERT_TRUE(cmdMode == TraceMode::CMD_MODE);
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_EQ(OpenTrace(tagGroups), TraceErrorCode::SUCCESS);
+    ASSERT_EQ(RecordTraceOn(), TraceErrorCode::SUCCESS);
+    uint8_t traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::OPEN | TraceMode::RECORD);
 
-    // check close mode
+    TraceRetInfo ret = RecordTraceOff();
+    ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
+    traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::OPEN);
+
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-    TraceMode closeMode = GetTraceMode();
-    ASSERT_TRUE(closeMode == TraceMode::CLOSE);
+    traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::CLOSE);
+}
+
+/**
+ * @tc.name: GetTraceModeTest_003
+ * @tc.desc: test trace state for CacheOn and CacheOff
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceDumpTest, GetTraceModeTest_003, TestSize.Level0)
+{
+    const std::vector<std::string> tagGroups = {"scene_performance"};
+    ASSERT_EQ(OpenTrace(tagGroups), TraceErrorCode::SUCCESS);
+    ASSERT_EQ(CacheTraceOn(), TraceErrorCode::SUCCESS);
+    uint8_t traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::OPEN | TraceMode::CACHE);
+
+    ASSERT_EQ(CacheTraceOff(), TraceErrorCode::SUCCESS);
+    traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::OPEN);
+
+    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+    traceMode = GetTraceMode();
+    ASSERT_EQ(traceMode, TraceMode::CLOSE);
 }
 
 /**
@@ -670,7 +707,7 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_006, TestSize.Level0)
 
 /**
  * @tc.name: DumpForServiceMode_007
- * @tc.desc: Test CacheTraceOn() is opening, then calling DumpTraceOn and DumpTraceOff.
+ * @tc.desc: Test CacheTraceOn() is opening, then calling RecordTraceOn and RecordTraceOff.
  * The no arg version DumpTrace() is implicitly tested in other tests.
  * @tc.type: FUNC
  */
@@ -679,8 +716,8 @@ HWTEST_F(HitraceDumpTest, DumpForServiceMode_007, TestSize.Level0)
     const std::vector<std::string> tagGroups = {"default"};
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(CacheTraceOn() == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
-    TraceRetInfo ret = DumpTraceOff();
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::WRONG_TRACE_MODE);
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
@@ -750,10 +787,10 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_001, TestSize.Level0)
     std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
 
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
 
-    TraceRetInfo ret = DumpTraceOff();
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -770,10 +807,10 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_002, TestSize.Level0)
     std::string filePathName = "/data/local/tmp/mytrace.sys";
     std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1 output:" + filePathName;
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
 
-    TraceRetInfo ret = DumpTraceOff();
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
 
     ASSERT_TRUE(TraverseFiles(ret.outputFiles, filePathName))
@@ -812,10 +849,10 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_004, TestSize.Level0)
     const std::vector<std::string> tagGroups = {"scene_performance"};
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::WRONG_TRACE_MODE);
 
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
 
-    TraceRetInfo ret = DumpTraceOff();
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -841,8 +878,8 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_005, TestSize.Level0)
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::WRONG_TRACE_MODE);
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
-
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_EQ(GetTraceMode(), TraceMode::OPEN | TraceMode::RECORD);
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
@@ -856,10 +893,10 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_006, TestSize.Level0)
     std::string args = "tags: sched clockType: boot bufferSize:1024 overwrite: 1";
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
 
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
 
-    TraceRetInfo ret = DumpTraceOff();
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -878,10 +915,10 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_007, TestSize.Level0)
     args += "clockType: boot bufferSize:1024 overwrite: 1 fileLimit: 2 fileSize: 51200";
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
 
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
 
-    TraceRetInfo ret = DumpTraceOff();
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -901,7 +938,7 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_008, TestSize.Level0)
     args += "clockType: boot bufferSize:1024 overwrite: 1 output:" + filePathName;
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
 
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     if (remove(filePathName.c_str()) == 0) {
         HILOG_INFO(LOG_CORE, "Delete mylongtrace.sys success.");
     } else {
@@ -909,7 +946,7 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_008, TestSize.Level0)
     }
     sleep(SLEEP_TIME);
 
-    TraceRetInfo ret = DumpTraceOff();
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -928,10 +965,10 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_009, TestSize.Level0)
     args += "clockType: boot bufferSize:1024 overwrite: 1 fileLimit: 2";
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::SUCCESS);
 
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
 
-    TraceRetInfo ret = DumpTraceOff();
+    TraceRetInfo ret = RecordTraceOff();
     ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
@@ -958,14 +995,13 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_010, TestSize.Level0)
         _exit(EXIT_SUCCESS);
     }
 
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::SUCCESS);
+    ASSERT_TRUE(RecordTraceOn() == TraceErrorCode::SUCCESS);
     sleep(1);
-
-    TraceRetInfo ret = DumpTraceOff();
-    ASSERT_TRUE(ret.errorCode == TraceErrorCode::SUCCESS);
+    TraceRetInfo ret = RecordTraceOff();
+    ASSERT_EQ(static_cast<int>(ret.errorCode), static_cast<int>(TraceErrorCode::SUCCESS));
     ASSERT_TRUE(ret.outputFiles.size() > 0);
 
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
+    ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
 }
 
 /**
@@ -988,8 +1024,6 @@ HWTEST_F(HitraceDumpTest, DumpForCmdMode_011, TestSize.Level0)
 
     std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
     ASSERT_TRUE(OpenTrace(args) == TraceErrorCode::WRONG_TRACE_MODE);
-    ASSERT_TRUE(DumpTraceOn() == TraceErrorCode::WRONG_TRACE_MODE);
-
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
