@@ -104,7 +104,7 @@ std::string RegenerateTraceFileName(const std::string& fileName, const uint64_t&
     struct tm timeInfo = {};
     char timeBuf[TIME_BUFFER_SIZE] = {0};
     if (localtime_r(&utFirstPageTraceTime, &timeInfo) == nullptr) {
-        HILOG_ERROR(LOG_CORE, "RegenerateTraceFileName: get loacl time failed");
+        HILOG_ERROR(LOG_CORE, "RegenerateTraceFileName: get local time failed");
         return "";
     }
     (void)strftime(timeBuf, TIME_BUFFER_SIZE, "%Y%m%d%H%M%S", &timeInfo);
@@ -114,7 +114,7 @@ std::string RegenerateTraceFileName(const std::string& fileName, const uint64_t&
 }
 
 bool GetStartAndEndTraceUtTimeFromFileName(const std::string& fileName, uint64_t& traceStartTime,
-    uint64_t& traceEndTime)
+    uint64_t& traceEndTime, uint64_t& traceDuration)
 {
     struct tm timeInfo = {};
     uint32_t number = 0;
@@ -126,18 +126,19 @@ bool GetStartAndEndTraceUtTimeFromFileName(const std::string& fileName, uint64_t
                  &timeInfo.tm_year, &timeInfo.tm_mon, &timeInfo.tm_mday,
                  &timeInfo.tm_hour, &timeInfo.tm_min, &timeInfo.tm_sec,
                  &number) != 7) { // 7 : check sscanf_s return value
-        HILOG_ERROR(LOG_CORE, "sscanf_s failed.");
+        HILOG_ERROR(LOG_CORE, "sscanf_s for trace file name failed.");
         return false;
     }
     timeInfo.tm_year -= TIME_INIT;
     timeInfo.tm_mon -= 1;
     time_t timestamp = mktime(&timeInfo);
     if (timestamp == -1) {
-        HILOG_ERROR(LOG_CORE, "mktime failed");
+        HILOG_ERROR(LOG_CORE, "mktime failed to generate trace name timestamp.");
         return false;
     }
     traceStartTime = static_cast<uint64_t>(timestamp);
-    traceEndTime = traceStartTime + static_cast<uint64_t>(number) / S_TO_MS;
+    traceDuration = static_cast<uint64_t>(number);
+    traceEndTime = traceStartTime + traceDuration / S_TO_MS;
     return true;
 }
 }
@@ -414,16 +415,17 @@ void RefreshTraceVec(std::vector<TraceFileInfo>& traceVec, const TRACE_TYPE trac
         TraceFileInfo traceFileInfo;
         traceFileInfo.filename = TRACE_FILE_DEFAULT_DIR + traceFileList[i].filename;
         if (!GetStartAndEndTraceUtTimeFromFileName(traceFileInfo.filename, traceFileInfo.traceStartTime,
-            traceFileInfo.traceEndTime)) {
+            traceFileInfo.traceEndTime, traceFileInfo.traceDuration)) {
             continue;
         }
         traceFileInfo.fileSize = traceFileList[i].fileSize;
         traceVec.push_back(traceFileInfo);
         HILOG_INFO(LOG_CORE,
             "RefreshTraceVec::filename:%{public}s, traceStartTime:(%{public}" PRIu64
-            "), traceEndTime:(%{public}" PRIu64 "), filesize:(%{public}" PRIu64 ").",
+            "), traceEndTime:(%{public}" PRIu64 "), traceDuration:(%{public}" PRIu64
+            "ms), filesize:(%{public}" PRIu64 ").",
             traceFileInfo.filename.c_str(), traceFileInfo.traceStartTime,
-            traceFileInfo.traceEndTime, traceFileInfo.fileSize);
+            traceFileInfo.traceEndTime, traceFileInfo.traceDuration, traceFileInfo.fileSize);
     }
 }
 } // namespace Hitrace

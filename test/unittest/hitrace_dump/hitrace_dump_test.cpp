@@ -481,11 +481,11 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_010, TestSize.Level0)
     ASSERT_TRUE(CacheTraceOn(800, 10) == TraceErrorCode::SUCCESS);
     sleep(40); // wait 40s, over 30s
     TraceRetInfo ret = DumpTrace();
-    ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS) << "errorCode: " << static_cast<int>(ret.errorCode);
+    ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS_WITH_CACHE) << "errorCode: " << static_cast<int>(ret.errorCode);
     for (int i = 0; i < ret.outputFiles.size(); i++) {
         GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].c_str();
     }
-    ASSERT_TRUE(ret.outputFiles.size() >= 3); // compare file count
+    ASSERT_GE(ret.outputFiles.size(), 3); // compare file count
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
 }
 
@@ -503,14 +503,16 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
     ASSERT_TRUE(CacheTraceOn(800, 5) == TraceErrorCode::SUCCESS);
     sleep(8); // wait 8s
     TraceRetInfo ret = DumpTrace();
-    ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
+    ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS_WITH_CACHE) << "errorCode: " <<
+        static_cast<int>(ret.errorCode);
     for (int i = 0; i < ret.outputFiles.size(); i++) {
         GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].c_str();
     }
-    ASSERT_TRUE(ret.outputFiles.size() >= 2); // compare file count
+    ASSERT_GE(ret.outputFiles.size(), 2); // compare file count
     sleep(1);
     TraceRetInfo retNext = DumpTrace();
-    ASSERT_EQ(retNext.errorCode, TraceErrorCode::SUCCESS);
+    ASSERT_EQ(retNext.errorCode, TraceErrorCode::SUCCESS_WITH_CACHE) << "errorCode: " <<
+        static_cast<int>(ret.errorCode);
     for (int i = 0; i < retNext.outputFiles.size(); i++) {
         GTEST_LOG_(INFO) << "outputFiles:" << retNext.outputFiles[i].c_str();
     }

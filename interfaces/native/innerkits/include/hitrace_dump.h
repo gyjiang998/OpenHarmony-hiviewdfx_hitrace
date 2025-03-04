@@ -39,6 +39,7 @@ enum TraceErrorCode : uint8_t {
     EPOLL_WAIT_ERROR = 10,
     PIPE_CREATE_ERROR = 11,
     SYSINFO_READ_FAILURE = 12,
+    SUCCESS_WITH_CACHE = 254,
     UNSET = 255,
 };
 

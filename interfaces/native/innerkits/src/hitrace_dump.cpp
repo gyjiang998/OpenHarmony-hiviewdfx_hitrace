@@ -883,36 +883,87 @@ bool SetFileInfo(const std::string outPath, const uint64_t& firstPageTimestamp,
     traceFileInfo.filename = newFileName;
     traceFileInfo.traceStartTime = static_cast<uint64_t>(firstPageTime);
     traceFileInfo.traceEndTime = static_cast<uint64_t>(lastPageTime);
+    traceFileInfo.traceDuration = (lastPageTimestamp - firstPageTimestamp) / S_TO_NS;
     traceFileInfo.fileSize = traceFileSize;
     return true;
 }
 
-void GetTraceFileFromVec(const uint64_t& inputTraceStartTime, const uint64_t& inputTraceEndTime,
-    std::vector<TraceFileInfo>& fileVec, std::vector<std::string>& outputFiles)
+int32_t GetTraceFileFromVec(std::vector<std::string>& outputFiles,
+    const uint64_t& inputTraceStartTime, const uint64_t& inputTraceEndTime, std::vector<TraceFileInfo>& fileVec)
 {
+    int32_t coverDuration = 0;
     for (auto it = fileVec.begin(); it != fileVec.end(); it++) {
         HILOG_INFO(LOG_CORE, "GetTraceFileFromVec: %{public}s, [(%{public}" PRIu64 ", %{public}" PRIu64 "].",
-            (*it).filename.c_str(), (*it).traceStartTime, (*it).traceEndTime);
-        if ((((*it).traceStartTime >= inputTraceStartTime && (*it).traceStartTime <= inputTraceEndTime) ||
-             ((*it).traceEndTime >= inputTraceStartTime && (*it).traceEndTime <= inputTraceEndTime) ||
-             ((*it).traceStartTime <= inputTraceStartTime && (*it).traceEndTime >= inputTraceEndTime)) &&
-             ((*it).traceEndTime - (*it).traceStartTime < 2000)) { // 2000 : max trace duration 2000s
-            outputFiles.push_back((*it).filename);
-            HILOG_INFO(LOG_CORE, "Put file: %{public}s into outputFiles.", (*it).filename.c_str());
+            it->filename.c_str(), it->traceStartTime, it->traceEndTime);
+        if (((it->traceEndTime >= inputTraceStartTime && it->traceStartTime <= inputTraceEndTime)) &&
+            (it->traceEndTime - it->traceStartTime < 2000)) { // 2000 : max trace duration 2000s
+            outputFiles.push_back(it->filename);
+            coverDuration += static_cast<int32_t>(it->traceDuration);
+            HILOG_INFO(LOG_CORE,
+                "GetTraceFileFromVec: %{public}s, coverDuration: %{public}d.", it->filename.c_str(), coverDuration); // TD : rm
+            HILOG_INFO(LOG_CORE, "Put file: %{public}s into outputFiles.", it->filename.c_str());
         }
     }
+    return coverDuration;
 }
 
-void SearchTraceFiles(const uint64_t& inputTraceStartTime, const uint64_t& inputTraceEndTime,
-    std::vector<std::string>& outputFiles)
+std::string RenameCacheFile(const std::string& cacheFile)
 {
-    GetTraceFileFromVec(inputTraceStartTime, inputTraceEndTime, g_cacheFileVec, outputFiles);
-    GetTraceFileFromVec(inputTraceStartTime, inputTraceEndTime, g_traceFileVec, outputFiles);
+    std::string fileName = cacheFile.substr(cacheFile.find_last_of("/") + 1);
+    std::string cacheFileSuffix = "cache_";
+    std::string::size_type pos = fileName.find(cacheFileSuffix);
+    if (pos == std::string::npos) {
+        return cacheFile;
+    }
+    std::string dirPath = cacheFile.substr(0, cacheFile.find_last_of("/") + 1);
+    std::string newFileName = fileName.substr(pos + cacheFileSuffix.size());
+    std::string newFilePath = dirPath + newFileName;
+    if (rename(cacheFile.c_str(), newFilePath.c_str()) != 0) {
+        HILOG_ERROR(LOG_CORE, "rename %{public}s to %{public}s failed, errno: %{public}d.",
+            cacheFile.c_str(), newFilePath.c_str(), errno);
+        return cacheFile;
+    }
+    HILOG_INFO(LOG_CORE, "rename %{public}s to %{public}s success.", cacheFile.c_str(), newFilePath.c_str());
+    return newFilePath;
+}
+
+int32_t SearchTraceFiles(std::vector<std::string>& outputFiles, const uint64_t& inputTraceStartTime,
+    const uint64_t& inputTraceEndTime)
+{
+    int32_t coverDuration = 0;
+    coverDuration += GetTraceFileFromVec(outputFiles, inputTraceStartTime, inputTraceEndTime, g_traceFileVec);
+    std::vector<std::string> outputCacheFiles;
+    coverDuration += GetTraceFileFromVec(outputCacheFiles, inputTraceStartTime, inputTraceEndTime, g_cacheFileVec);
+    for (const auto& file: outputCacheFiles) {
+        std::string newFile = RenameCacheFile(file);
+        for (auto it = g_cacheFileVec.begin(); it != g_cacheFileVec.end();) {
+            if (it->filename == file) {
+                it->filename = newFile;
+                g_traceFileVec.push_back(*it);
+                it = g_cacheFileVec.erase(it);
+                break;
+            } else {
+                ++it;
+            }
+        }
+        outputFiles.emplace_back(newFile);
+        HILOG_INFO(LOG_CORE, "dumptrace cache file is %{public}s, new file is %{public}s.", file.c_str(), newFile.c_str());
+    }
+    DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
+    // print two vector list : g_traceFileVec and g_cacheFileVec : TD : RM
+    HILOG_INFO(LOG_CORE, "g_traceFileVec files:");
+    for (auto it = g_traceFileVec.begin(); it != g_traceFileVec.end(); it++) {
+        HILOG_INFO(LOG_CORE, "g_traceFileVec: %{public}s", (*it).filename.c_str());
+    }
+    HILOG_INFO(LOG_CORE, "g_cacheFileVec files:");
+    for (auto it = g_cacheFileVec.begin(); it != g_cacheFileVec.end(); it++) {
+        HILOG_INFO(LOG_CORE, "g_cacheFileVec: %{public}s", (*it).filename.c_str());
+    }
+    return coverDuration;
 }
 
 bool CacheTraceLoop(const std::string &outputFileName)
 {
-    std::lock_guard<std::mutex> lock(g_cacheTraceMutex);
     int fileSizeThreshold = DEFAULT_CACHE_FILE_SIZE * BYTE_PER_KB;
     g_firstPageTimestamp = UINT64_MAX;
     g_lastPageTimestamp = 0;
@@ -926,6 +977,7 @@ bool CacheTraceLoop(const std::string &outputFileName)
     MarkClockSync(g_traceRootPath);
     struct TraceFileHeader header = GenerateTraceHeaderContent();
     uint64_t sliceDuration = 0;
+    std::lock_guard<std::mutex> lock(g_cacheTraceMutex);
     do {
         g_needGenerateNewTraceFile = false;
         ssize_t writeRet = TEMP_FAILURE_RETRY(write(outFd, reinterpret_cast<char *>(&header), sizeof(header)));
@@ -1204,7 +1256,7 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
     return true;
 }
 
-TraceErrorCode DumpTraceInner(std::vector<std::string>& outputFiles)
+TraceErrorCode DumpTraceInner(TraceRetInfo& traceRetInfo)
 {
     int pipefd[2];
     if (pipe(pipefd) == -1) {
@@ -1255,6 +1307,7 @@ TraceErrorCode DumpTraceInner(std::vector<std::string>& outputFiles)
         return TraceErrorCode::EPOLL_WAIT_ERROR;
     }
 
+    traceRetInfo.coverDuration += SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
     if (g_dumpStatus) { // trace generation error
         if (remove(reOutPath.c_str()) == 0) {
             HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s success.", reOutPath.c_str());
@@ -1272,10 +1325,11 @@ TraceErrorCode DumpTraceInner(std::vector<std::string>& outputFiles)
             RemoveFile(reOutPath);
         } else { // success
             g_traceFileVec.push_back(traceFileInfo);
+            traceRetInfo.outputFiles.push_back(traceFileInfo.filename);
         }
     }
-    SearchTraceFiles(g_utDestTraceStartTime, g_utDestTraceEndTime, outputFiles);
-    if (outputFiles.empty()) {
+
+    if (traceRetInfo.outputFiles.empty()) {
         return static_cast<TraceErrorCode>(g_dumpStatus.load());
     }
     return TraceErrorCode::SUCCESS;
@@ -1460,15 +1514,15 @@ void SetDestTraceTimeAndDuration(int maxDuration, const uint64_t& utTraceEndTime
         time(&currentTime);
         g_utDestTraceEndTime = static_cast<uint64_t>(currentTime);
     } else {
-        g_utDestTraceEndTime = utTraceEndTime;
+        g_utDestTraceEndTime = utTraceEndTime + 1;
     }
     if (maxDuration == 0) {
         maxDuration = DEFAULT_FULL_TRACE_LENGTH;
     }
-    if (g_utDestTraceEndTime < static_cast<uint64_t>(maxDuration)) {
+    if (g_utDestTraceEndTime <= static_cast<uint64_t>(maxDuration)) {
         g_utDestTraceStartTime = 0;
     } else {
-        g_utDestTraceStartTime = g_utDestTraceEndTime - static_cast<uint64_t>(maxDuration);
+        g_utDestTraceStartTime = g_utDestTraceEndTime - static_cast<uint64_t>(maxDuration) - 1;
     }
     HILOG_INFO(LOG_CORE, "g_utDestTraceStartTime:(%{public}" PRIu64 "), g_utDestTraceEndTime:(%{public}" PRIu64 ").",
         g_utDestTraceStartTime, g_utDestTraceEndTime);
@@ -1556,18 +1610,24 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
 {
     g_interruptDump.store(1);
     HILOG_INFO(LOG_CORE, "DumpTrace: Trace is caching, get cache file.");
-    std::lock_guard<std::mutex> lock(g_cacheTraceMutex);
-    SearchTraceFiles(g_utDestTraceStartTime, g_utDestTraceEndTime, traceRetInfo.outputFiles);
+    {
+        std::lock_guard<std::mutex> lock(g_cacheTraceMutex);
+        int32_t coverDuration = 
+            SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
+        traceRetInfo.coverDuration += coverDuration;
+        traceRetInfo.coverRatio += coverDuration * MAX_RATIO_UNIT / (g_utDestTraceEndTime - g_utDestTraceStartTime);
+        g_interruptDump.store(0);
+    }
     if (traceRetInfo.outputFiles.empty()) {
-        HILOG_ERROR(LOG_CORE, "DumpTrace: Trace is caching, search file failed.");
+        HILOG_ERROR(LOG_CORE, "DumpTrace: Trace is caching, but failed to retrieve target trace file.");
         traceRetInfo.errorCode = OUT_OF_TIME;
     } else {
         for (const auto& file: traceRetInfo.outputFiles) {
             HILOG_INFO(LOG_CORE, "dumptrace file is %{public}s.", file.c_str());
         }
-        traceRetInfo.errorCode = SUCCESS;
+        traceRetInfo.errorCode = SUCCESS_WITH_CACHE;
     }
-    g_interruptDump.store(0);
+
 }
 } // namespace
 
@@ -1719,16 +1779,15 @@ TraceErrorCode CacheTraceOff()
 TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
 {
     std::lock_guard<std::mutex> lock(g_traceMutex);
+    TraceRetInfo ret;
     if (!IsTraceOpen() || IsRecordOn()) {
         HILOG_ERROR(LOG_CORE, "DumpTrace: WRONG_TRACE_MODE, current trace mode: %{public}u.",
             static_cast<uint32_t>(g_traceMode));
-        TraceRetInfo ret;
         ret.errorCode = WRONG_TRACE_MODE;
         return ret;
     }
     HILOG_INFO(LOG_CORE, "DumpTrace start, target duration is %{public}d, target endtime is (%{public}" PRIu64 ").",
         maxDuration, utTraceEndTime);
-    TraceRetInfo ret;
 
     if (!CheckServiceRunning()) {
         HILOG_ERROR(LOG_CORE, "DumpTrace: TRACE_IS_OCCUPIED.");
@@ -1750,14 +1809,17 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
 
     uint32_t committedDuration = static_cast<uint32_t>(maxDuration == 0 ? DEFAULT_FULL_TRACE_LENGTH :
         std::min(maxDuration, DEFAULT_FULL_TRACE_LENGTH));
-    ret.errorCode = DumpTraceInner(ret.outputFiles);
-    if (g_traceEndTime <= g_firstPageTimestamp) {
-        ret.coverRatio = 0;
-    } else {
-        ret.coverDuration = static_cast<int32_t>(std::min((g_traceEndTime - g_firstPageTimestamp) *
+    ret.errorCode = DumpTraceInner(ret);
+    if (g_traceEndTime > g_firstPageTimestamp) {
+        uint64_t targetTraceStartTime = std::max(g_firstPageTimestamp, g_traceStartTime);
+        int32_t targetTraceDuration = static_cast<int32_t>(std::min((g_traceEndTime - targetTraceStartTime) *
             S_TO_MS / S_TO_NS, committedDuration * S_TO_MS));
-        ret.coverRatio = static_cast<int32_t>((g_traceEndTime - g_firstPageTimestamp) *
-            MAX_RATIO_UNIT / S_TO_NS / committedDuration);
+        HILOG_INFO(LOG_CORE, "DumpTrace: original coverDuration is %{public}d, coverRatio is %{public}d.",
+            ret.coverDuration, ret.coverRatio); // TD : rm : this file was added through searching trace file vector, should calculate here
+        ret.coverDuration += targetTraceDuration;
+        ret.coverRatio += static_cast<int32_t>(targetTraceDuration / committedDuration);
+        HILOG_INFO(LOG_CORE, "DumpTrace: coverDuration is %{public}d, coverRatio is %{public}d.",
+            ret.coverDuration, ret.coverRatio); // TD : rm 
     }
     if (ret.coverRatio > MAX_RATIO_UNIT) {
         ret.coverRatio = MAX_RATIO_UNIT;

@@ -38,6 +38,7 @@ struct TraceFileInfo {
     std::string filename;
     uint64_t traceStartTime;
     uint64_t traceEndTime;
+    uint64_t traceDuration;
     uint64_t fileSize;
 };
 
