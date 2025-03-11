@@ -1506,7 +1506,7 @@ void SetDestTraceTimeAndDuration(int maxDuration, const uint64_t& utTraceEndTime
         time(&currentTime);
         g_utDestTraceEndTime = static_cast<uint64_t>(currentTime);
     } else {
-        g_utDestTraceEndTime = utTraceEndTime + 1;
+        g_utDestTraceEndTime = utTraceEndTime;
     }
     if (maxDuration == 0) {
         maxDuration = DEFAULT_FULL_TRACE_LENGTH;
@@ -1622,13 +1622,9 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
 
 void SanitizeRetInfo(TraceRetInfo& traceRetInfo)
 {
-    HILOG_INFO(LOG_CORE, "before SanitizeRetInfo: coverDuration:%{public}d, coverRatio:%{public}d.",
-        traceRetInfo.coverDuration, traceRetInfo.coverRatio);
     traceRetInfo.coverDuration =
         std::min(traceRetInfo.coverDuration, static_cast<int>(DEFAULT_FULL_TRACE_LENGTH * S_TO_MS));
     traceRetInfo.coverRatio = std::min(traceRetInfo.coverRatio, MAX_RATIO_UNIT);
-    HILOG_INFO(LOG_CORE, "after SanitizeRetInfo: coverDuration:%{public}d, coverRatio:%{public}d.",
-        traceRetInfo.coverDuration, traceRetInfo.coverRatio);
 }
 } // namespace
 
