@@ -945,7 +945,8 @@ int32_t SearchTraceFiles(std::vector<std::string>& outputFiles, const uint64_t& 
             }
         }
         outputFiles.emplace_back(newFile);
-        HILOG_INFO(LOG_CORE, "dumptrace cache file is %{public}s, new file is %{public}s.", file.c_str(), newFile.c_str());
+        HILOG_INFO(LOG_CORE, "dumptrace cache file is %{public}s, new file is %{public}s.",
+            file.c_str(), newFile.c_str());
     }
     DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
     return coverDuration;
@@ -1296,7 +1297,8 @@ TraceErrorCode DumpTraceInner(TraceRetInfo& traceRetInfo)
         return TraceErrorCode::EPOLL_WAIT_ERROR;
     }
 
-    traceRetInfo.coverDuration += SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
+    traceRetInfo.coverDuration +=
+        SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
     if (g_dumpStatus) { // trace generation error
         if (remove(reOutPath.c_str()) == 0) {
             HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s success.", reOutPath.c_str());
@@ -1602,7 +1604,7 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
     HILOG_INFO(LOG_CORE, "DumpTrace: Trace is caching, get cache file.");
     {
         std::lock_guard<std::mutex> lock(g_cacheTraceMutex);
-        int32_t coverDuration = 
+        int32_t coverDuration =
             SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
         traceRetInfo.coverDuration += coverDuration;
         g_interruptDump.store(0);
@@ -1622,7 +1624,7 @@ void SanitizeRetInfo(TraceRetInfo& traceRetInfo)
 {
     HILOG_INFO(LOG_CORE, "before SanitizeRetInfo: coverDuration:%{public}d, coverRatio:%{public}d.",
         traceRetInfo.coverDuration, traceRetInfo.coverRatio);
-    traceRetInfo.coverDuration = 
+    traceRetInfo.coverDuration =
         std::min(traceRetInfo.coverDuration, static_cast<int>(DEFAULT_FULL_TRACE_LENGTH * S_TO_MS));
     traceRetInfo.coverRatio = std::min(traceRetInfo.coverRatio, MAX_RATIO_UNIT);
     HILOG_INFO(LOG_CORE, "after SanitizeRetInfo: coverDuration:%{public}d, coverRatio:%{public}d.",
@@ -1796,6 +1798,9 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     SetDestTraceTimeAndDuration(maxDuration, utTraceEndTime);
     int32_t committedDuration =
         std::min(DEFAULT_FULL_TRACE_LENGTH, static_cast<int32_t>(g_utDestTraceEndTime - g_utDestTraceStartTime));
+    if (committedDuration <= 0) {
+        committedDuration = DEFAULT_FULL_TRACE_LENGTH;
+    }
     if (UNEXPECTANTLY(IsCacheOn())) {
         GetFileInCache(ret);
         ret.coverRatio = ret.coverDuration / committedDuration;
