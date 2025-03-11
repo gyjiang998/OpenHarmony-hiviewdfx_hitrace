@@ -91,6 +91,7 @@ const int BYTE_PER_KB = 1024;
 const int BYTE_PER_MB = 1024 * 1024;
 constexpr uint64_t S_TO_NS = 1000000000;
 constexpr uint64_t S_TO_MS = 1000;
+constexpr uint64_t MS_TO_NS = 1000000;
 constexpr int32_t MAX_RATIO_UNIT = 1000;
 const int MAX_NEW_TRACE_FILE_LIMIT = 5;
 const int JUDGE_FILE_EXIST = 10;  // Check whether the trace file exists every 10 times.
@@ -883,7 +884,7 @@ bool SetFileInfo(const std::string outPath, const uint64_t& firstPageTimestamp,
     traceFileInfo.filename = newFileName;
     traceFileInfo.traceStartTime = static_cast<uint64_t>(firstPageTime);
     traceFileInfo.traceEndTime = static_cast<uint64_t>(lastPageTime);
-    traceFileInfo.traceDuration = (lastPageTimestamp - firstPageTimestamp) / S_TO_NS;
+    traceFileInfo.traceDuration = (lastPageTimestamp - firstPageTimestamp) / MS_TO_NS;
     traceFileInfo.fileSize = traceFileSize;
     return true;
 }
@@ -899,9 +900,6 @@ int32_t GetTraceFileFromVec(std::vector<std::string>& outputFiles,
             (it->traceEndTime - it->traceStartTime < 2000)) { // 2000 : max trace duration 2000s
             outputFiles.push_back(it->filename);
             coverDuration += static_cast<int32_t>(it->traceDuration);
-            HILOG_INFO(LOG_CORE,
-                "GetTraceFileFromVec: %{public}s, coverDuration: %{public}d.", it->filename.c_str(), coverDuration); // TD : rm
-            HILOG_INFO(LOG_CORE, "Put file: %{public}s into outputFiles.", it->filename.c_str());
         }
     }
     return coverDuration;
@@ -950,15 +948,6 @@ int32_t SearchTraceFiles(std::vector<std::string>& outputFiles, const uint64_t& 
         HILOG_INFO(LOG_CORE, "dumptrace cache file is %{public}s, new file is %{public}s.", file.c_str(), newFile.c_str());
     }
     DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
-    // print two vector list : g_traceFileVec and g_cacheFileVec : TD : RM
-    HILOG_INFO(LOG_CORE, "g_traceFileVec files:");
-    for (auto it = g_traceFileVec.begin(); it != g_traceFileVec.end(); it++) {
-        HILOG_INFO(LOG_CORE, "g_traceFileVec: %{public}s", (*it).filename.c_str());
-    }
-    HILOG_INFO(LOG_CORE, "g_cacheFileVec files:");
-    for (auto it = g_cacheFileVec.begin(); it != g_cacheFileVec.end(); it++) {
-        HILOG_INFO(LOG_CORE, "g_cacheFileVec: %{public}s", (*it).filename.c_str());
-    }
     return coverDuration;
 }
 
@@ -1326,6 +1315,7 @@ TraceErrorCode DumpTraceInner(TraceRetInfo& traceRetInfo)
         } else { // success
             g_traceFileVec.push_back(traceFileInfo);
             traceRetInfo.outputFiles.push_back(traceFileInfo.filename);
+            traceRetInfo.coverDuration += traceFileInfo.traceDuration;
         }
     }
 
@@ -1522,7 +1512,7 @@ void SetDestTraceTimeAndDuration(int maxDuration, const uint64_t& utTraceEndTime
     if (g_utDestTraceEndTime <= static_cast<uint64_t>(maxDuration)) {
         g_utDestTraceStartTime = 0;
     } else {
-        g_utDestTraceStartTime = g_utDestTraceEndTime - static_cast<uint64_t>(maxDuration) - 1;
+        g_utDestTraceStartTime = g_utDestTraceEndTime - static_cast<uint64_t>(maxDuration);
     }
     HILOG_INFO(LOG_CORE, "g_utDestTraceStartTime:(%{public}" PRIu64 "), g_utDestTraceEndTime:(%{public}" PRIu64 ").",
         g_utDestTraceStartTime, g_utDestTraceEndTime);
@@ -1615,7 +1605,6 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
         int32_t coverDuration = 
             SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
         traceRetInfo.coverDuration += coverDuration;
-        traceRetInfo.coverRatio += coverDuration * MAX_RATIO_UNIT / (g_utDestTraceEndTime - g_utDestTraceStartTime);
         g_interruptDump.store(0);
     }
     if (traceRetInfo.outputFiles.empty()) {
@@ -1627,7 +1616,17 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
         }
         traceRetInfo.errorCode = SUCCESS_WITH_CACHE;
     }
+}
 
+void SanitizeRetInfo(TraceRetInfo& traceRetInfo)
+{
+    HILOG_INFO(LOG_CORE, "before SanitizeRetInfo: coverDuration:%{public}d, coverRatio:%{public}d.",
+        traceRetInfo.coverDuration, traceRetInfo.coverRatio);
+    traceRetInfo.coverDuration = 
+        std::min(traceRetInfo.coverDuration, static_cast<int>(DEFAULT_FULL_TRACE_LENGTH * S_TO_MS));
+    traceRetInfo.coverRatio = std::min(traceRetInfo.coverRatio, MAX_RATIO_UNIT);
+    HILOG_INFO(LOG_CORE, "after SanitizeRetInfo: coverDuration:%{public}d, coverRatio:%{public}d.",
+        traceRetInfo.coverDuration, traceRetInfo.coverRatio);
 }
 } // namespace
 
@@ -1795,8 +1794,12 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
         return ret;
     }
     SetDestTraceTimeAndDuration(maxDuration, utTraceEndTime);
+    int32_t committedDuration =
+        std::min(DEFAULT_FULL_TRACE_LENGTH, static_cast<int32_t>(g_utDestTraceEndTime - g_utDestTraceStartTime));
     if (UNEXPECTANTLY(IsCacheOn())) {
         GetFileInCache(ret);
+        ret.coverRatio = ret.coverDuration / committedDuration;
+        SanitizeRetInfo(ret);
         return ret;
     }
 
@@ -1807,28 +1810,14 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     g_firstPageTimestamp = UINT64_MAX;
     g_lastPageTimestamp = 0;
 
-    uint32_t committedDuration = static_cast<uint32_t>(maxDuration == 0 ? DEFAULT_FULL_TRACE_LENGTH :
-        std::min(maxDuration, DEFAULT_FULL_TRACE_LENGTH));
     ret.errorCode = DumpTraceInner(ret);
-    if (g_traceEndTime > g_firstPageTimestamp) {
-        uint64_t targetTraceStartTime = std::max(g_firstPageTimestamp, g_traceStartTime);
-        int32_t targetTraceDuration = static_cast<int32_t>(std::min((g_traceEndTime - targetTraceStartTime) *
-            S_TO_MS / S_TO_NS, committedDuration * S_TO_MS));
-        HILOG_INFO(LOG_CORE, "DumpTrace: original coverDuration is %{public}d, coverRatio is %{public}d.",
-            ret.coverDuration, ret.coverRatio); // TD : rm : this file was added through searching trace file vector, should calculate here
-        ret.coverDuration += targetTraceDuration;
-        ret.coverRatio += static_cast<int32_t>(targetTraceDuration / committedDuration);
-        HILOG_INFO(LOG_CORE, "DumpTrace: coverDuration is %{public}d, coverRatio is %{public}d.",
-            ret.coverDuration, ret.coverRatio); // TD : rm 
-    }
-    if (ret.coverRatio > MAX_RATIO_UNIT) {
-        ret.coverRatio = MAX_RATIO_UNIT;
-    }
+    ret.coverRatio = ret.coverDuration / committedDuration;
     ret.tags.reserve(g_currentTraceParams.tagGroups.size() + g_currentTraceParams.tags.size());
     ret.tags.insert(ret.tags.end(), g_currentTraceParams.tagGroups.begin(), g_currentTraceParams.tagGroups.end());
     ret.tags.insert(ret.tags.end(), g_currentTraceParams.tags.begin(), g_currentTraceParams.tags.end());
     RestoreTimeIntervalBoundary();
     HILOG_INFO(LOG_CORE, "DumpTrace with time limit done.");
+    SanitizeRetInfo(ret);
     return ret;
 }
 
