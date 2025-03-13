@@ -198,9 +198,6 @@ void DelSnapshotTraceFile(const int& keepFileCount, std::vector<TraceFileInfo>& 
         return;
     }
 
-    std::sort(traceFileVec.begin(), traceFileVec.end(), [](const TraceFileInfo& a, const TraceFileInfo& b) {
-        return a.traceStartTime < b.traceStartTime;
-    });
     int deleteFileCnt = vecSize - keepFileCount;
     for (int i = 0; i < deleteFileCnt; i++) {
         auto it = traceFileVec.begin();
@@ -288,9 +285,6 @@ void ClearCacheTraceFileByDuration(std::vector<TraceFileInfo>& cacheFileVec)
         HILOG_INFO(LOG_CORE, "ClearCacheTraceFileByDuration: no cache file need to be deleted.");
         return;
     }
-    std::sort(cacheFileVec.begin(), cacheFileVec.end(), [](const TraceFileInfo& a, const TraceFileInfo& b) {
-        return a.traceStartTime < b.traceStartTime;
-    });
     uint64_t currentTime = static_cast<uint64_t>(std::time(nullptr));
     int index = 0;
     while (index < static_cast<int>(cacheFileVec.size())) {
@@ -318,9 +312,6 @@ void ClearCacheTraceFileBySize(std::vector<TraceFileInfo>& cacheFileVec, const u
         HILOG_INFO(LOG_CORE, "ClearCacheTraceFileBySize: no cache file need to be deleted.");
         return;
     }
-    std::sort(cacheFileVec.begin(), cacheFileVec.end(), [](const TraceFileInfo& a, const TraceFileInfo& b) {
-        return a.traceStartTime < b.traceStartTime;
-    });
     uint64_t totalCacheFileSize = 0;
     for (size_t i = 0; i < cacheFileVec.size(); ++i) {
         totalCacheFileSize += cacheFileVec[i].fileSize;

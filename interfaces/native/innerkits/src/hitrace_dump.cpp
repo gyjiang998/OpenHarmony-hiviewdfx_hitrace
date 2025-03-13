@@ -95,6 +95,7 @@ constexpr uint64_t S_TO_MS = 1000;
 constexpr int32_t MAX_RATIO_UNIT = 1000;
 const int MAX_NEW_TRACE_FILE_LIMIT = 5;
 const int JUDGE_FILE_EXIST = 10;  // Check whether the trace file exists every 10 times.
+constexpr uint32_t DURATION_TOLERANCE = 100;
 #if defined(SNAPSHOT_FILE_LIMIT) && (SNAPSHOT_FILE_LIMIT != 0)
 const int SNAPSHOT_FILE_MAX_COUNT = SNAPSHOT_FILE_LIMIT;
 #else
@@ -891,8 +892,8 @@ bool SetFileInfo(const std::string outPath, const uint64_t& firstPageTimestamp,
     return true;
 }
 
-int32_t GetTraceFileFromVec(std::vector<std::string>& outputFiles,
-    const uint64_t& inputTraceStartTime, const uint64_t& inputTraceEndTime, std::vector<TraceFileInfo>& fileVec)
+int32_t GetTraceFileFromVec(std::vector<std::string>& outputFiles, const uint64_t& inputTraceStartTime,
+    const uint64_t& inputTraceEndTime, std::vector<TraceFileInfo>& fileVec)
 {
     int32_t coverDuration = 0;
     uint64_t utTargetStartTimeMs = inputTraceStartTime * S_TO_MS;
@@ -903,8 +904,8 @@ int32_t GetTraceFileFromVec(std::vector<std::string>& outputFiles,
         if (((it->traceEndTime >= utTargetStartTimeMs && it->traceStartTime <= utTargetEndTimeMs)) &&
             (it->traceEndTime - it->traceStartTime < 2000 * S_TO_MS)) { // 2000 : max trace duration 2000s
             outputFiles.push_back(it->filename);
-            coverDuration += static_cast<int32_t>(std::min(it->traceEndTime, utTargetEndTimeMs + 100) -
-                std::max(it->traceStartTime, utTargetStartTimeMs - 100)); // +- 100ms for coverDuration tolerance.
+            coverDuration += static_cast<int32_t>(std::min(it->traceEndTime, utTargetEndTimeMs + DURATION_TOLERANCE) -
+                std::max(it->traceStartTime, utTargetStartTimeMs - DURATION_TOLERANCE));
         }
     }
     return coverDuration;
@@ -1255,7 +1256,50 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
     return true;
 }
 
-TraceErrorCode DumpTraceInner(TraceRetInfo& traceRetInfo)
+TraceErrorCode HandleDumpResult(TraceRetInfo& traceRetInfo, std::string& reOutPath)
+{
+    traceRetInfo.coverDuration +=
+        SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
+
+    if (g_dumpStatus) { // trace generation error
+        if (remove(reOutPath.c_str()) == 0) {
+            HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s success.", reOutPath.c_str());
+        } else {
+            HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s failed.", reOutPath.c_str());
+        }
+    } else if (access(reOutPath.c_str(), F_OK) != 0) { // trace access error
+        HILOG_ERROR(LOG_CORE, "ProcessDump: write %{public}s failed.", reOutPath.c_str());
+    } else {
+        HILOG_INFO(LOG_CORE, "Output: %{public}s.", reOutPath.c_str());
+        TraceFileInfo traceFileInfo;
+        if (!SetFileInfo(reOutPath, g_firstPageTimestamp, g_lastPageTimestamp, traceFileInfo)) {
+            // trace rename error
+            HILOG_ERROR(LOG_CORE, "SetFileInfo: set %{public}s info failed.", reOutPath.c_str());
+            RemoveFile(reOutPath);
+        } else { // success
+            g_traceFileVec.push_back(traceFileInfo);
+            traceRetInfo.outputFiles.push_back(traceFileInfo.filename);
+            traceRetInfo.coverDuration +=
+                static_cast<int32_t>(traceFileInfo.traceEndTime - traceFileInfo.traceStartTime);
+        }
+    }
+    if (g_traceJsonParser == nullptr) {
+        g_traceJsonParser = std::make_shared<TraceJsonParser>();
+    }
+    if (!g_traceJsonParser->ParseTraceJson(TRACE_SNAPSHOT_FILE_AGE)) {
+        HILOG_WARN(LOG_CORE, "ProcessDump: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
+    }
+    if ((!IsRootVersion()) || g_traceJsonParser->GetSnapShotFileAge()) {
+        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
+    }
+
+    if (traceRetInfo.outputFiles.empty()) {
+        return (g_dumpStatus != 0) ? static_cast<TraceErrorCode>(g_dumpStatus.load()) : TraceErrorCode::FILE_ERROR;
+    }
+    return TraceErrorCode::SUCCESS;
+}
+
+TraceErrorCode ProcessDump(TraceRetInfo& traceRetInfo)
 {
     int pipefd[2];
     if (pipe(pipefd) == -1) {
@@ -1296,48 +1340,16 @@ TraceErrorCode DumpTraceInner(TraceRetInfo& traceRetInfo)
     if (!EpollWaitforChildProcess(pid, pipefd[0])) {
         return TraceErrorCode::EPOLL_WAIT_ERROR;
     }
+    return HandleDumpResult(traceRetInfo, reOutPath);
+}
 
-    traceRetInfo.coverDuration +=
-        SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
-    if (g_dumpStatus) { // trace generation error
-        if (remove(reOutPath.c_str()) == 0) {
-            HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s success.", reOutPath.c_str());
-        } else {
-            HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s failed.", reOutPath.c_str());
-        }
-    } else if (access(reOutPath.c_str(), F_OK) != 0) { // trace access error
-        HILOG_ERROR(LOG_CORE, "DumpTraceInner: write %{public}s failed.", outputFileName.c_str());
-    } else {
-        HILOG_INFO(LOG_CORE, "Output: %{public}s.", reOutPath.c_str());
-        TraceFileInfo traceFileInfo;
-        if (!SetFileInfo(reOutPath, g_firstPageTimestamp, g_lastPageTimestamp, traceFileInfo)) {
-            // trace rename error
-            HILOG_ERROR(LOG_CORE, "SetFileInfo: set %{public}s info failed.", reOutPath.c_str());
-            RemoveFile(reOutPath);
-        } else { // success
-            g_traceFileVec.push_back(traceFileInfo);
-            traceRetInfo.outputFiles.push_back(traceFileInfo.filename);
-            traceRetInfo.coverDuration +=
-                static_cast<int32_t>(traceFileInfo.traceEndTime - traceFileInfo.traceStartTime);
-            HILOG_INFO(LOG_CORE, "DumpTraceInner: %{public}s, [(%{public}" PRIu64 ", %{public}" PRIu64 "].",
-                traceFileInfo.filename.c_str(), traceFileInfo.traceStartTime, traceFileInfo.traceEndTime);   
-            HILOG_INFO(LOG_CORE, "Cover duration: %{public}d.", traceRetInfo.coverDuration);
-        }
-    }
-    if (g_traceJsonParser == nullptr) {
-        g_traceJsonParser = std::make_shared<TraceJsonParser>();
-    }
-    if (!g_traceJsonParser->ParseTraceJson(TRACE_SNAPSHOT_FILE_AGE)) {
-        HILOG_WARN(LOG_CORE, "DumpTraceInner: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
-    }
-    if ((!IsRootVersion()) || g_traceJsonParser->GetSnapShotFileAge()) {
-        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
-    }
-
-    if (traceRetInfo.outputFiles.empty()) {
-        return (g_dumpStatus != 0) ? static_cast<TraceErrorCode>(g_dumpStatus.load()) : TraceErrorCode::FILE_ERROR;
-    }
-    return TraceErrorCode::SUCCESS;
+void LoadDumpRet(TraceRetInfo& traceRetInfo, int32_t committedDuration)
+{
+    committedDuration = committedDuration <= 0 ? DEFAULT_FULL_TRACE_LENGTH : committedDuration;
+    traceRetInfo.coverRatio = traceRetInfo.coverDuration / committedDuration;
+    traceRetInfo.tags.reserve(g_currentTraceParams.tagGroups.size() + g_currentTraceParams.tags.size());
+    traceRetInfo.tags.insert(traceRetInfo.tags.end(), g_currentTraceParams.tagGroups.begin(), g_currentTraceParams.tagGroups.end());
+    traceRetInfo.tags.insert(traceRetInfo.tags.end(), g_currentTraceParams.tags.begin(), g_currentTraceParams.tags.end());
 }
 
 uint64_t GetSysParamTags()
@@ -1807,12 +1819,9 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     SetDestTraceTimeAndDuration(maxDuration, utTraceEndTime);
     int32_t committedDuration =
         std::min(DEFAULT_FULL_TRACE_LENGTH, static_cast<int32_t>(g_utDestTraceEndTime - g_utDestTraceStartTime));
-    if (committedDuration <= 0) {
-        committedDuration = DEFAULT_FULL_TRACE_LENGTH;
-    }
     if (UNEXPECTANTLY(IsCacheOn())) {
         GetFileInCache(ret);
-        ret.coverRatio = ret.coverDuration / committedDuration;
+        LoadDumpRet(ret, committedDuration);
         SanitizeRetInfo(ret);
         return ret;
     }
@@ -1824,14 +1833,11 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     g_firstPageTimestamp = UINT64_MAX;
     g_lastPageTimestamp = 0;
 
-    ret.errorCode = DumpTraceInner(ret);
-    ret.coverRatio = ret.coverDuration / committedDuration;
-    ret.tags.reserve(g_currentTraceParams.tagGroups.size() + g_currentTraceParams.tags.size());
-    ret.tags.insert(ret.tags.end(), g_currentTraceParams.tagGroups.begin(), g_currentTraceParams.tagGroups.end());
-    ret.tags.insert(ret.tags.end(), g_currentTraceParams.tags.begin(), g_currentTraceParams.tags.end());
+    ret.errorCode = ProcessDump(ret);
+    LoadDumpRet(ret, committedDuration);
     RestoreTimeIntervalBoundary();
-    HILOG_INFO(LOG_CORE, "DumpTrace with time limit done.");
     SanitizeRetInfo(ret);
+    HILOG_INFO(LOG_CORE, "DumpTrace with time limit done.");
     return ret;
 }
 
