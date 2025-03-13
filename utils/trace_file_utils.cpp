@@ -93,17 +93,11 @@ std::string RegenerateTraceFileName(const std::string& fileName, const uint64_t&
         return "";
     }
     namePrefix = fileName.substr(0, index);
-    time_t utFirstPageTraceTime;
-    if (!ConvertPageTraceTimeToUtTime(firstPageTraceTime, utFirstPageTraceTime)) {
-        HILOG_ERROR(LOG_CORE,
-            "RegenerateTraceFileName: ConvertPageTraceTimeToUtTime failed. firstPageTraceTime:(%{public}" PRIu64
-            "), utFirstPageTraceTime:(%{public}" PRIu64 ").",
-            firstPageTraceTime, static_cast<uint64_t>(utFirstPageTraceTime));
-        return "";
-    }
+    uint64_t utFirstPageTraceTimeMs = ConvertPageTraceTimeToUtTimeMs(firstPageTraceTime);
     struct tm timeInfo = {};
     char timeBuf[TIME_BUFFER_SIZE] = {0};
-    if (localtime_r(&utFirstPageTraceTime, &timeInfo) == nullptr) {
+    time_t utFirstPageTraceTimeSec = static_cast<time_t>(utFirstPageTraceTimeMs / S_TO_MS);
+    if (localtime_r(&utFirstPageTraceTimeSec, &timeInfo) == nullptr) {
         HILOG_ERROR(LOG_CORE, "RegenerateTraceFileName: get local time failed");
         return "";
     }
@@ -114,7 +108,7 @@ std::string RegenerateTraceFileName(const std::string& fileName, const uint64_t&
 }
 
 bool GetStartAndEndTraceUtTimeFromFileName(const std::string& fileName, uint64_t& traceStartTime,
-    uint64_t& traceEndTime, uint64_t& traceDuration)
+    uint64_t& traceEndTime)
 {
     struct tm timeInfo = {};
     uint32_t number = 0;
@@ -136,9 +130,8 @@ bool GetStartAndEndTraceUtTimeFromFileName(const std::string& fileName, uint64_t
         HILOG_ERROR(LOG_CORE, "mktime failed to generate trace name timestamp.");
         return false;
     }
-    traceStartTime = static_cast<uint64_t>(timestamp);
-    traceDuration = static_cast<uint64_t>(number);
-    traceEndTime = traceStartTime + traceDuration / S_TO_MS;
+    traceStartTime = static_cast<uint64_t>(timestamp) * S_TO_MS;
+    traceEndTime = traceStartTime + static_cast<uint64_t>(number);
     return true;
 }
 }
@@ -367,15 +360,19 @@ bool GetFileSize(const std::string& filePath, uint64_t& fileSize)
     return true;
 }
 
-bool ConvertPageTraceTimeToUtTime(const uint64_t& pageTraceTime, time_t& utPageTraceTime)
+uint64_t GetCurUnixTimeMs()
+{
+    auto now = std::chrono::system_clock::now();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+}
+
+uint64_t ConvertPageTraceTimeToUtTimeMs(const uint64_t& pageTraceTime)
 {
     struct timespec bts = {0, 0};
     clock_gettime(CLOCK_BOOTTIME, &bts);
-    uint64_t btNow = static_cast<uint64_t>(bts.tv_sec) + (static_cast<uint64_t>(bts.tv_nsec) != 0 ? 1 : 0);
-    uint64_t utNow = static_cast<uint64_t>(std::time(nullptr));
-    uint64_t utBootTime = utNow - btNow;
-    utPageTraceTime = static_cast<time_t>(utBootTime + pageTraceTime / S_TO_NS);
-    return true;
+    uint64_t btNowMs = static_cast<uint64_t>(bts.tv_sec) * S_TO_MS + static_cast<uint64_t>(bts.tv_nsec) / MS_TO_NS;
+    uint64_t utNowMs = static_cast<uint64_t>(std::time(nullptr)) * S_TO_MS;
+    return utNowMs - btNowMs + pageTraceTime / MS_TO_NS;
 }
 
 bool RenameTraceFile(const std::string& fileName, std::string& newFileName,
@@ -415,17 +412,16 @@ void RefreshTraceVec(std::vector<TraceFileInfo>& traceVec, const TRACE_TYPE trac
         TraceFileInfo traceFileInfo;
         traceFileInfo.filename = TRACE_FILE_DEFAULT_DIR + traceFileList[i].filename;
         if (!GetStartAndEndTraceUtTimeFromFileName(traceFileInfo.filename, traceFileInfo.traceStartTime,
-            traceFileInfo.traceEndTime, traceFileInfo.traceDuration)) {
+            traceFileInfo.traceEndTime)) {
             continue;
         }
         traceFileInfo.fileSize = traceFileList[i].fileSize;
         traceVec.push_back(traceFileInfo);
         HILOG_INFO(LOG_CORE,
             "RefreshTraceVec::filename:%{public}s, traceStartTime:(%{public}" PRIu64
-            "), traceEndTime:(%{public}" PRIu64 "), traceDuration:(%{public}" PRIu64
-            "ms), filesize:(%{public}" PRIu64 ").",
+            "), traceEndTime:(%{public}" PRIu64 "), filesize:(%{public}" PRIu64 ").",
             traceFileInfo.filename.c_str(), traceFileInfo.traceStartTime,
-            traceFileInfo.traceEndTime, traceFileInfo.traceDuration, traceFileInfo.fileSize);
+            traceFileInfo.traceEndTime, traceFileInfo.fileSize);
     }
 }
 } // namespace Hitrace

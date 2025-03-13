@@ -92,7 +92,6 @@ const int BYTE_PER_KB = 1024;
 const int BYTE_PER_MB = 1024 * 1024;
 constexpr uint64_t S_TO_NS = 1000000000;
 constexpr uint64_t S_TO_MS = 1000;
-constexpr uint64_t MS_TO_NS = 1000000;
 constexpr int32_t MAX_RATIO_UNIT = 1000;
 const int MAX_NEW_TRACE_FILE_LIMIT = 5;
 const int JUDGE_FILE_EXIST = 10;  // Check whether the trace file exists every 10 times.
@@ -881,20 +880,13 @@ bool SetFileInfo(const std::string outPath, const uint64_t& firstPageTimestamp,
         HILOG_INFO(LOG_CORE, "rename failed, outPath: %{public}s.", outPath.c_str());
         return false;
     }
-    time_t firstPageTime = 0;
-    time_t lastPageTime = 0;
-    if (!ConvertPageTraceTimeToUtTime(firstPageTimestamp, firstPageTime) ||
-        !ConvertPageTraceTimeToUtTime(lastPageTimestamp, lastPageTime)) {
-        return false;
-    }
     uint64_t traceFileSize = 0;
     if (!GetFileSize(newFileName, traceFileSize)) {
         return false;
     }
     traceFileInfo.filename = newFileName;
-    traceFileInfo.traceStartTime = static_cast<uint64_t>(firstPageTime);
-    traceFileInfo.traceEndTime = static_cast<uint64_t>(lastPageTime);
-    traceFileInfo.traceDuration = (lastPageTimestamp - firstPageTimestamp) / MS_TO_NS;
+    traceFileInfo.traceStartTime = ConvertPageTraceTimeToUtTimeMs(firstPageTimestamp);
+    traceFileInfo.traceEndTime = ConvertPageTraceTimeToUtTimeMs(lastPageTimestamp);
     traceFileInfo.fileSize = traceFileSize;
     return true;
 }
@@ -903,13 +895,16 @@ int32_t GetTraceFileFromVec(std::vector<std::string>& outputFiles,
     const uint64_t& inputTraceStartTime, const uint64_t& inputTraceEndTime, std::vector<TraceFileInfo>& fileVec)
 {
     int32_t coverDuration = 0;
+    uint64_t utTargetStartTimeMs = inputTraceStartTime * S_TO_MS;
+    uint64_t utTargetEndTimeMs = inputTraceEndTime * S_TO_MS;
     for (auto it = fileVec.begin(); it != fileVec.end(); it++) {
         HILOG_INFO(LOG_CORE, "GetTraceFileFromVec: %{public}s, [(%{public}" PRIu64 ", %{public}" PRIu64 "].",
             it->filename.c_str(), it->traceStartTime, it->traceEndTime);
-        if (((it->traceEndTime >= inputTraceStartTime && it->traceStartTime <= inputTraceEndTime)) &&
-            (it->traceEndTime - it->traceStartTime < 2000)) { // 2000 : max trace duration 2000s
+        if (((it->traceEndTime >= utTargetStartTimeMs && it->traceStartTime <= utTargetEndTimeMs)) &&
+            (it->traceEndTime - it->traceStartTime < 2000 * S_TO_MS)) { // 2000 : max trace duration 2000s
             outputFiles.push_back(it->filename);
-            coverDuration += static_cast<int32_t>(it->traceDuration);
+            coverDuration += static_cast<int32_t>(std::min(it->traceEndTime, utTargetEndTimeMs + 100) -
+                std::max(it->traceStartTime, utTargetStartTimeMs - 100)); // +- 100ms for coverDuration tolerance.
         }
     }
     return coverDuration;
@@ -938,6 +933,10 @@ std::string RenameCacheFile(const std::string& cacheFile)
 int32_t SearchTraceFiles(std::vector<std::string>& outputFiles, const uint64_t& inputTraceStartTime,
     const uint64_t& inputTraceEndTime)
 {
+    HILOG_INFO(LOG_CORE, "target trace time: [%{public}" PRIu64 ", %{public}" PRIu64 "].",
+        inputTraceStartTime, inputTraceEndTime);
+    uint64_t curTime = GetCurUnixTimeMs();
+    HILOG_INFO(LOG_CORE, "current time: %{public}" PRIu64 ".", curTime);
     int32_t coverDuration = 0;
     coverDuration += GetTraceFileFromVec(outputFiles, inputTraceStartTime, inputTraceEndTime, g_traceFileVec);
     std::vector<std::string> outputCacheFiles;
@@ -1318,7 +1317,11 @@ TraceErrorCode DumpTraceInner(TraceRetInfo& traceRetInfo)
         } else { // success
             g_traceFileVec.push_back(traceFileInfo);
             traceRetInfo.outputFiles.push_back(traceFileInfo.filename);
-            traceRetInfo.coverDuration += traceFileInfo.traceDuration;
+            traceRetInfo.coverDuration +=
+                static_cast<int32_t>(traceFileInfo.traceEndTime - traceFileInfo.traceStartTime);
+            HILOG_INFO(LOG_CORE, "DumpTraceInner: %{public}s, [(%{public}" PRIu64 ", %{public}" PRIu64 "].",
+                traceFileInfo.filename.c_str(), traceFileInfo.traceStartTime, traceFileInfo.traceEndTime);   
+            HILOG_INFO(LOG_CORE, "Cover duration: %{public}d.", traceRetInfo.coverDuration);
         }
     }
     if (g_traceJsonParser == nullptr) {
@@ -1518,11 +1521,11 @@ void SetDestTraceTimeAndDuration(int maxDuration, const uint64_t& utTraceEndTime
     } else {
         g_utDestTraceEndTime = utTraceEndTime;
     }
-    if (maxDuration == 0) {
+    if (maxDuration <= 0) {
         maxDuration = DEFAULT_FULL_TRACE_LENGTH;
     }
     if (g_utDestTraceEndTime <= static_cast<uint64_t>(maxDuration)) {
-        g_utDestTraceStartTime = 0;
+        g_utDestTraceStartTime = 1; // theoretical impossible value, to avoid overflow while minus tolerance 100ms
     } else {
         g_utDestTraceStartTime = g_utDestTraceEndTime - static_cast<uint64_t>(maxDuration);
     }
