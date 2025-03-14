@@ -1343,13 +1343,13 @@ TraceErrorCode ProcessDump(TraceRetInfo& traceRetInfo)
     return HandleDumpResult(traceRetInfo, reOutPath);
 }
 
-void LoadDumpRet(TraceRetInfo& traceRetInfo, int32_t committedDuration)
+void LoadDumpRet(TraceRetInfo& ret, int32_t committedDuration)
 {
     committedDuration = committedDuration <= 0 ? DEFAULT_FULL_TRACE_LENGTH : committedDuration;
-    traceRetInfo.coverRatio = traceRetInfo.coverDuration / committedDuration;
-    traceRetInfo.tags.reserve(g_currentTraceParams.tagGroups.size() + g_currentTraceParams.tags.size());
-    traceRetInfo.tags.insert(traceRetInfo.tags.end(), g_currentTraceParams.tagGroups.begin(), g_currentTraceParams.tagGroups.end());
-    traceRetInfo.tags.insert(traceRetInfo.tags.end(), g_currentTraceParams.tags.begin(), g_currentTraceParams.tags.end());
+    ret.coverRatio = ret.coverDuration / committedDuration;
+    ret.tags.reserve(g_currentTraceParams.tagGroups.size() + g_currentTraceParams.tags.size());
+    ret.tags.insert(ret.tags.end(), g_currentTraceParams.tagGroups.begin(), g_currentTraceParams.tagGroups.end());
+    ret.tags.insert(ret.tags.end(), g_currentTraceParams.tags.begin(), g_currentTraceParams.tags.end());
 }
 
 uint64_t GetSysParamTags()

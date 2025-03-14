@@ -279,11 +279,11 @@ HWTEST_F(HitraceSystemTest, HitraceSystemTest001, TestSize.Level2)
 }
 
 /**
- * @tc.name: HitraceSystemTest003
+ * @tc.name: HitraceSystemTest002
  * @tc.desc: when excute hitrace record command, check record file aging rules.
  * @tc.type: FUNC
  */
-HWTEST_F(HitraceSystemTest, HitraceSystemTest003, TestSize.Level2)
+HWTEST_F(HitraceSystemTest, HitraceSystemTest002, TestSize.Level2)
 {
     if (IsRootVersion()) {
         const int recordCnt = 20;
