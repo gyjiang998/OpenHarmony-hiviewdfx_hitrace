@@ -175,7 +175,7 @@ uint64_t g_firstPageTimestamp = std::numeric_limits<uint64_t>::max();
 uint64_t g_lastPageTimestamp = 0;
 uint64_t g_utDestTraceStartTime = 0;
 uint64_t g_utDestTraceEndTime = 0;
-std::atomic<uint8_t> g_dumpStatus(TraceErrorCode::UNSET);
+uint8_t g_dumpStatus(TraceErrorCode::UNSET);
 std::vector<TraceFileInfo> g_traceFileVec{};
 std::vector<TraceFileInfo> g_cacheFileVec{};
 
@@ -508,11 +508,6 @@ bool CheckFileExist(const std::string& outputFile)
 
 TraceErrorCode SetTimeIntervalBoundary(int inputMaxDuration, uint64_t utTraceEndTime)
 {
-    if (inputMaxDuration < 0) {
-        HILOG_ERROR(LOG_CORE, "DumpTrace: Illegal input: maxDuration = %d < 0.", inputMaxDuration);
-        return INVALID_MAX_DURATION;
-    }
-
     uint64_t utNow = static_cast<uint64_t>(std::time(nullptr));
     if (utTraceEndTime >= utNow) {
         HILOG_WARN(LOG_CORE, "DumpTrace: Warning: traceEndTime is later than current time, set to current.");
@@ -808,7 +803,7 @@ bool HmWriteCpuRawInner(int outFd, const std::string& outputFile)
     }
 
     if (g_dumpStatus) {
-        HILOG_ERROR(LOG_CORE, "HmWriteCpuRawInner failed, errno: %{public}d.", static_cast<int>(g_dumpStatus.load()));
+        HILOG_ERROR(LOG_CORE, "HmWriteCpuRawInner failed, errno: %{public}d.", static_cast<int>(g_dumpStatus));
         return false;
     }
 
@@ -826,7 +821,7 @@ bool WriteCpuRawInner(int outFd, const std::string& outputFile)
         }
     }
     if (g_dumpStatus) {
-        HILOG_ERROR(LOG_CORE, "WriteCpuRawInner failed, errno: %{public}d.", static_cast<int>(g_dumpStatus.load()));
+        HILOG_ERROR(LOG_CORE, "WriteCpuRawInner failed, errno: %{public}d.", static_cast<int>(g_dumpStatus));
         return false;
     }
     return true;
@@ -1258,9 +1253,11 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
 
 TraceErrorCode HandleDumpResult(TraceRetInfo& traceRetInfo, std::string& reOutPath)
 {
-    traceRetInfo.coverDuration +=
-        SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
-
+    {
+        std::lock_guard<std::mutex> lock(g_cacheTraceMutex);
+        traceRetInfo.coverDuration +=
+            SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
+    }
     if (g_dumpStatus) { // trace generation error
         if (remove(reOutPath.c_str()) == 0) {
             HILOG_INFO(LOG_CORE, "Delete outpath:%{public}s success.", reOutPath.c_str());
@@ -1294,7 +1291,7 @@ TraceErrorCode HandleDumpResult(TraceRetInfo& traceRetInfo, std::string& reOutPa
     }
 
     if (traceRetInfo.outputFiles.empty()) {
-        return (g_dumpStatus != 0) ? static_cast<TraceErrorCode>(g_dumpStatus.load()) : TraceErrorCode::FILE_ERROR;
+        return (g_dumpStatus != 0) ? static_cast<TraceErrorCode>(g_dumpStatus) : TraceErrorCode::FILE_ERROR;
     }
     return TraceErrorCode::SUCCESS;
 }
@@ -1629,9 +1626,8 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
     HILOG_INFO(LOG_CORE, "DumpTrace: Trace is caching, get cache file.");
     {
         std::lock_guard<std::mutex> lock(g_cacheTraceMutex);
-        int32_t coverDuration =
+        traceRetInfo.coverDuration +=
             SearchTraceFiles(traceRetInfo.outputFiles, g_utDestTraceStartTime, g_utDestTraceEndTime);
-        traceRetInfo.coverDuration += coverDuration;
         g_interruptDump.store(0);
     }
     if (traceRetInfo.outputFiles.empty()) {
@@ -1810,6 +1806,12 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     }
     HILOG_INFO(LOG_CORE, "DumpTrace start, target duration is %{public}d, target endtime is (%{public}" PRIu64 ").",
         maxDuration, utTraceEndTime);
+
+    if (maxDuration < 0) {
+        HILOG_ERROR(LOG_CORE, "DumpTrace: Illegal input: maxDuration = %d < 0.", maxDuration);
+        ret.errorCode = INVALID_MAX_DURATION;
+        return ret;
+    }
 
     if (!CheckServiceRunning()) {
         HILOG_ERROR(LOG_CORE, "DumpTrace: TRACE_IS_OCCUPIED.");

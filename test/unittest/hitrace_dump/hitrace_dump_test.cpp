@@ -476,7 +476,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_009, TestSize.Level0)
  */
 HWTEST_F(HitraceDumpTest, DumpTraceTest_010, TestSize.Level0)
 {
-    const std::vector<std::string> tagGroups = {"default"};
+    const std::vector<std::string> tagGroups = {"scene_performance"};
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     // total cache filesize limit: 800MB, sliceduration: 10s
     ASSERT_TRUE(CacheTraceOn(800, 10) == TraceErrorCode::SUCCESS);
@@ -500,7 +500,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_010, TestSize.Level0)
  */
 HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
 {
-    const std::vector<std::string> tagGroups = {"default"};
+    const std::vector<std::string> tagGroups = {"scene_performance"};
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     // total cache filesize limit: 800MB, sliceduration: 5s
     ASSERT_TRUE(CacheTraceOn(800, 5) == TraceErrorCode::SUCCESS);
@@ -512,6 +512,8 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
         GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].c_str();
     }
     ASSERT_GE(ret.outputFiles.size(), 2); // compare file count
+    ASSERT_GE(ret.coverDuration, 7 * S_TO_MS); // coverDuration >= 7s
+    ASSERT_GE(ret.coverRatio, MAX_RATIO_UNIT * 7 / DEFAULT_FULL_TRACE_LENGTH); // coverRatio >= 7/30
     sleep(1);
     TraceRetInfo retNext = DumpTrace();
     ASSERT_EQ(retNext.errorCode, TraceErrorCode::SUCCESS_WITH_CACHE) << "errorCode: " <<
@@ -520,6 +522,8 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
         GTEST_LOG_(INFO) << "outputFiles:" << retNext.outputFiles[i].c_str();
     }
     ASSERT_TRUE(retNext.outputFiles.size() >= 3); // compare file count
+    ASSERT_GE(ret.coverDuration, 8 * S_TO_MS); // coverDuration >= 8s
+    ASSERT_GE(ret.coverRatio, MAX_RATIO_UNIT * 8 / DEFAULT_FULL_TRACE_LENGTH); // coverRatio >= 8/30
     ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
 }
 
@@ -530,7 +534,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
  */
 HWTEST_F(HitraceDumpTest, DumpTraceTest_012, TestSize.Level0)
 {
-    const std::vector<std::string> tagGroups = {"default"};
+    const std::vector<std::string> tagGroups = {"scene_performance"};
     sleep(TEN_SEC + 1); // wait 11s before OpenTrace
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     sleep(TEN_SEC); // wait 10s
@@ -552,7 +556,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_012, TestSize.Level0)
  */
 HWTEST_F(HitraceDumpTest, DumpTraceTest_013, TestSize.Level0)
 {
-    const std::vector<std::string> tagGroups = {"default"};
+    const std::vector<std::string> tagGroups = {"scene_performance"};
     sleep(TEN_SEC + 1); // wait 11s before OpenTrace and CacheTraceOn
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
     ASSERT_TRUE(CacheTraceOn(800, 10) == TraceErrorCode::SUCCESS);
