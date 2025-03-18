@@ -19,7 +19,7 @@ class HiTraceMeter {
 }
 
 export default namespace hiTraceMeter {
-    loadLibrary("ani_hitrace_meter");
+    loadLibrary("hitrace_meter_ani");
 
     export function startTrace(name: string, taskId: number): void {
         HiTraceMeter.startTrace(name, taskId)
