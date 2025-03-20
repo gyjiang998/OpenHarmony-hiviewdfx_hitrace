@@ -1253,7 +1253,9 @@ TraceErrorCode DumpTraceInner(std::vector<std::string>& outputFiles)
     if (!EpollWaitforChildProcess(pid, pipefd[0])) {
         return TraceErrorCode::EPOLL_WAIT_ERROR;
     }
-
+    if ((!IsRootVersion()) || g_traceJsonParser->GetSnapShotFileAge()) {
+        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
+    }
     SearchTraceFiles(g_utDestTraceStartTime, g_utDestTraceEndTime, outputFiles);
     if (g_dumpStatus) { // trace generation error
         if (remove(reOutPath.c_str()) == 0) {
@@ -1280,9 +1282,6 @@ TraceErrorCode DumpTraceInner(std::vector<std::string>& outputFiles)
     }
     if (!g_traceJsonParser->ParseTraceJson(TRACE_SNAPSHOT_FILE_AGE)) {
         HILOG_WARN(LOG_CORE, "DumpTraceInner: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
-    }
-    if ((!IsRootVersion()) || g_traceJsonParser->GetSnapShotFileAge()) {
-        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
     }
 
     if (outputFiles.empty()) {
