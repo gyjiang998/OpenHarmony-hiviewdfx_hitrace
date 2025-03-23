@@ -50,7 +50,7 @@
         "//base/hiviewdfx/hitrace/interfaces/rust/innerkits/hitracechain:hitracechain_rust",
         "//base/hiviewdfx/hitrace/interfaces/rust/innerkits/hitrace_meter:hitrace_meter_rust",
         "//base/hiviewdfx/hitrace/frameworks/hitrace_ndk:hitrace_ndk",
-        "//base/hiviewdfx/hitrace/interfaces/ani:ani_hitrace_package"
+        "//base/hiviewdfx/hitrace/interfaces/ets/ani:ani_hitracemeter_package"
       ],
       "inner_kits": [
         {
