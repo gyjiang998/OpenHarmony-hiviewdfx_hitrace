@@ -16,6 +16,7 @@
 #include <array>
 #include <iostream>
 #include <ani.h>
+#include <ani_signature_builder.h>
 #include "hitrace_meter.h"
 #include "hilog/log.h"
 #include "hilog/log_cpp.h"
@@ -77,6 +78,7 @@ static void FinishTraceMeter([[maybe_unused]] ani_env *env, [[maybe_unused]] ani
 static ani_status HiTraceMeterAniInit(ani_env *env)
 {
     ani_class cls;
+    // Pls replace manually
     if (ANI_OK != env->FindClass(CLASS_NAME_HITRACEMETER.c_str(), &cls)) {
         return ANI_ERROR;
     }

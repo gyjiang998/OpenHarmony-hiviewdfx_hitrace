@@ -22,6 +22,7 @@ ohos_shared_library("hitrace_meter_ani") {
   external_deps = [
     "bounds_checking_function:libsec_shared",
     "runtime_core:ani",
+    "runtime_core:ani_helpers",
   ]
 
   if (defined(ohos_lite)) {
