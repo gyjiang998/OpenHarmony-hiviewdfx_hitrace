@@ -1951,6 +1951,12 @@ void SetTraceFilesTable(const std::vector<std::pair<std::string, int>>& traceFil
 {
     g_traceFilesTable = traceFilesTable;
 }
+
+TraceErrorCode SetTraceStatus(bool enable)
+{
+    HILOG_INFO(LOG_CORE, "SetTraceStatus %{public}d", enable);
+    return SUCCESS;
+}
 } // namespace Hitrace
 } // namespace HiviewDFX
 } // namespace OHOS
