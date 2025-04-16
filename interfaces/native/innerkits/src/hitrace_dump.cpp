@@ -1216,6 +1216,7 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
     int epollfd = epoll_create1(0);
     if (epollfd == -1) {
         HILOG_ERROR(LOG_CORE, "epoll_create1 error.");
+        close(pipefd);
         return false;
     }
 
@@ -1224,6 +1225,8 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
     event.data.fd = pipefd;
     if (epoll_ctl(epollfd, EPOLL_CTL_ADD, pipefd, &event) == -1) {
         HILOG_ERROR(LOG_CORE, "epoll_ctl error.");
+        close(pipefd);
+        close(epollfd);
         return false;
     }
 
