@@ -593,6 +593,7 @@ bool WriteFile(uint8_t contentType, const std::string& src, int outFd, const std
     }
     if (!CheckFileExist(outputFile)) {
         HILOG_ERROR(LOG_CORE, "need generate new trace file, old file:%{public}s.", outputFile.c_str());
+        close(srcFd);
         return false;
     }
     struct TraceFileContentHeader contentHeader;
