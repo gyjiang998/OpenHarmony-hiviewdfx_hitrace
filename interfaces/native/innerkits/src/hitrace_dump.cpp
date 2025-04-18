@@ -1216,7 +1216,6 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
     int epollfd = epoll_create1(0);
     if (epollfd == -1) {
         HILOG_ERROR(LOG_CORE, "epoll_create1 error.");
-        close(pipefd);
         return false;
     }
 
@@ -1225,7 +1224,6 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
     event.data.fd = pipefd;
     if (epoll_ctl(epollfd, EPOLL_CTL_ADD, pipefd, &event) == -1) {
         HILOG_ERROR(LOG_CORE, "epoll_ctl error.");
-        close(pipefd);
         close(epollfd);
         return false;
     }
@@ -1243,7 +1241,6 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
             HILOG_ERROR(LOG_CORE, "kill timeout child process.");
             kill(pid, SIGUSR1);
         }
-        close(pipefd);
         close(epollfd);
         return false;
     }
@@ -1253,7 +1250,6 @@ bool EpollWaitforChildProcess(pid_t& pid, int& pipefd)
     g_firstPageTimestamp = retVal.traceStartTime;
     g_lastPageTimestamp = retVal.traceEndTime;
 
-    close(pipefd);
     close(epollfd);
     if (waitpid(pid, nullptr, 0) <= 0) {
         HILOG_ERROR(LOG_CORE, "wait HitraceDump(%{public}d) exit failed, errno: (%{public}d)", pid, errno);
@@ -1336,8 +1332,11 @@ TraceErrorCode ProcessDump(TraceRetInfo& traceRetInfo)
     }
 
     if (!EpollWaitforChildProcess(pid, pipefd[0])) {
+        close(pipefd[0]);
         return TraceErrorCode::EPOLL_WAIT_ERROR;
     }
+    
+    close(pipefd[0]);
     return HandleDumpResult(traceRetInfo, reOutPath);
 }
 
