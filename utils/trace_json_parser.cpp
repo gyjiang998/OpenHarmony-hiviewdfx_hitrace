@@ -258,6 +258,33 @@ bool TraceJsonParser::ParseTraceJson(const uint8_t policy)
         policy, parserState_);
     return (policy & parserState_) == policy;
 }
+
+
+ProductConfigJsonParser::ProductConfigJsonParser()
+{
+
+}
+
+uint64_t ProductConfigJsonParser::GetRecordFileSizeKb() const
+{
+    return recordFileSizeKb;
+}
+
+uint64_t ProductConfigJsonParser::GetSnapshotFileSizeKb() const
+{
+    return snapshotFileSizeKb;
+}
+
+int ProductConfigJsonParser::GetDefaultBufferSize() const
+{
+    return defaultBufferSize;
+}
+
+ConfigStatus ProductConfigJsonParser::GetRootAgeingStatus() const
+{
+    return rootAgeingEnable;
+}
+
 } // namespace HiTrace
 } // namespace HiviewDFX
 } // namespace OHOS

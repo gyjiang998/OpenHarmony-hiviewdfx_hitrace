@@ -64,6 +64,34 @@ std::map<TRACE_TYPE, std::string> tracePrefixMap = {
     {TRACE_CACHE, TRACE_CACHE_PREFIX},
 };
 
+template<class T>
+void DeleteTraceByFileSize(std::vector<T>& fileList, const uint64_t sizeKb)
+{
+    uint64_t availableSizeKb = sizeKb;
+    size_t fileNumber = 0;
+    for (auto file = fileList.rbegin(); file != fileList.rend(); file++) {
+        std::string currentFilename;
+        uint64_t currentFileSize;
+        if constexpr (std::is_same_v<T, std::string>) {
+            currentFilename = *file;
+            if (!GetFileSize(currentFilename, currentFileSize)) {
+                continue;
+            }
+        } else {
+            currentFilename = file->filename;
+            currentFileSize = file->fileSize;
+        }
+
+        if (availableSizeKb <= 0) {
+            RemoveFile(currentFilename);
+        } else {
+            availableSizeKb = availableSizeKb - currentFileSize;
+            fileNumber++;
+        }
+    }
+    fileList.erase(fileList.begin(), fileList.begin() + (fileList.size() - fileNumber));
+}
+
 void GetTraceFilesInDir(std::vector<FileWithTime>& fileList, TRACE_TYPE traceType)
 {
     struct stat fileStat;
@@ -190,8 +218,13 @@ std::string GenerateTraceFileName(TRACE_TYPE traceType)
 /**
  * When the SERVICE_MODE is started, clear the remaining trace files in the folder.
 */
-void DelSnapshotTraceFile(const int& keepFileCount, std::vector<TraceFileInfo>& traceFileVec)
+void DelSnapshotTraceFile(const int& keepFileCount, std::vector<TraceFileInfo>& traceFileVec,
+                          const uint64_t fileLimitSizeKb)
 {
+    if (fileLimitSizeKb != 0) {
+        DeleteTraceByFileSize<TraceFileInfo>(traceFileVec, fileLimitSizeKb);
+        return;
+    }
     int vecSize = static_cast<int>(traceFileVec.size());
     if (traceFileVec.empty() || vecSize <= keepFileCount) {
         HILOG_INFO(LOG_CORE, "DelSnapshotTraceFile: no trace file need to be deleted.");
@@ -211,7 +244,7 @@ void DelSnapshotTraceFile(const int& keepFileCount, std::vector<TraceFileInfo>& 
 /**
  * open trace file aging mechanism
  */
-void DelOldRecordTraceFile(const int& fileLimit)
+void DelOldRecordTraceFile(const int& fileLimit, const uint64_t fileLimitSizeKb)
 {
     size_t traceFileLimit = DEFAULT_TRACE_FILE_LIMIT;
     if (fileLimit != 0) {
@@ -221,6 +254,11 @@ void DelOldRecordTraceFile(const int& fileLimit)
 
     std::vector<FileWithTime> fileList;
     GetTraceFilesInDir(fileList, TRACE_RECORDING);
+
+    if (fileLimitSizeKb != 0) {
+        DeleteTraceByFileSize<FileWithTime>(fileList, fileLimitSizeKb);
+        return;
+    }
 
     if (fileList.size() <= traceFileLimit) {
         HILOG_INFO(LOG_CORE, "DelOldRecordTraceFile: no record trace file need be deleted.");
@@ -239,9 +277,14 @@ void DelOldRecordTraceFile(const int& fileLimit)
     }
 }
 
-void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimit)
+void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimit, const uint64_t fileLimitSizeKb)
 {
     if (fileLists.size() == 0) {
+        return;
+    }
+
+    if (fileLimitSizeKb != 0) {
+        DeleteTraceByFileSize<std::string>(fileLists, fileLimitSizeKb);
         return;
     }
 

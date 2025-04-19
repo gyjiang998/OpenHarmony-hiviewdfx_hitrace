@@ -43,9 +43,10 @@ struct TraceFileInfo {
 
 bool RemoveFile(const std::string& fileName);
 std::string GenerateTraceFileName(TRACE_TYPE traceType);
-void DelSnapshotTraceFile(const int& keepFileCount, std::vector<TraceFileInfo>& traceFileVec);
-void DelOldRecordTraceFile(const int& fileLimit);
-void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimit);
+void DelSnapshotTraceFile(const int& keepFileCount, std::vector<TraceFileInfo>& traceFileVec,
+                          const uint64_t fileLimitSizeKb);
+void DelOldRecordTraceFile(const int& fileLimitNumber, const uint64_t fileLimitSizeKb);
+void ClearOldTraceFile(std::vector<std::string>& fileLists, const int& fileLimitNumber, const uint64_t fileLimitSizeKb);
 void DelSavedEventsFormat();
 void ClearCacheTraceFileByDuration(std::vector<TraceFileInfo>& cacheFileVec);
 void ClearCacheTraceFileBySize(std::vector<TraceFileInfo>& cacheFileVec, const uint64_t& fileSizeLimit);

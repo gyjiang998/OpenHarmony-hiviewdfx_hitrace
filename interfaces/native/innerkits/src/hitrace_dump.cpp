@@ -75,6 +75,8 @@ constexpr int UNIT_TIME = 100000;
 constexpr int ALIGNMENT_COEFFICIENT = 4;
 constexpr int RECORD_LOOP_SLEEP = 1;
 
+std::shared_ptr<ProductConfigJsonParser> g_ProductConfigParser = std::make_shared<ProductConfigJsonParser>();
+
 const int DEFAULT_BUFFER_SIZE = 12 * 1024;
 const int DEFAULT_FILE_SIZE = 100 * 1024;
 #ifdef HITRACE_UNITTEST
@@ -83,7 +85,10 @@ const int DEFAULT_CACHE_FILE_SIZE = 15 * 1024;
 const int DEFAULT_CACHE_FILE_SIZE = 150 * 1024;
 #endif
 #if defined(SNAPSHOT_TRACEBUFFER_SIZE) && (SNAPSHOT_TRACEBUFFER_SIZE != 0)
-const int HM_DEFAULT_BUFFER_SIZE = SNAPSHOT_TRACEBUFFER_SIZE;
+const int HM_DEFAULT_BUFFER_SIZE = []() {
+    int bufferSize = g_ProductConfigParser->GetDefaultBufferSize();
+    return bufferSize != 0 ? bufferSize : SNAPSHOT_TRACEBUFFER_SIZE;
+};
 #else
 const int HM_DEFAULT_BUFFER_SIZE = 144 * 1024;
 #endif
@@ -985,7 +990,12 @@ int32_t SearchTraceFiles(std::vector<std::string>& outputFiles, const uint64_t& 
         HILOG_INFO(LOG_CORE, "dumptrace cache file is %{public}s, new file is %{public}s.",
             file.c_str(), newFile.c_str());
     }
-    DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
+
+    if ((!IsRootVersion()) || g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::ENABLE ||
+        (g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::UNKNOWN
+        && g_traceJsonParser->GetSnapShotFileAge())) {
+        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec, g_ProductConfigParser->GetSnapshotFileSizeKb());
+    }
     return coverDuration;
 }
 
@@ -1144,9 +1154,9 @@ void ProcessRecordTask()
     prctl(PR_SET_NAME, threadName.c_str());
     HILOG_INFO(LOG_CORE, "ProcessRecordTask: trace dump thread start.");
 
-    if (!IsRootVersion()) {
+    if ((!IsRootVersion()) || g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::ENABLE) {
         // clear old record file before record tracing start.
-        DelOldRecordTraceFile(g_currentTraceParams.fileLimit);
+        DelOldRecordTraceFile(g_currentTraceParams.fileLimit, g_ProductConfigParser->GetRecordFileSizeKb());
     }
 
     // if input filesize = 0, trace file should not be cut in root version.
@@ -1164,9 +1174,10 @@ void ProcessRecordTask()
     }
 
     while (g_recordFlag.load()) {
-        if (!IsRootVersion()) {
+        if (!IsRootVersion() || g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::ENABLE) {
             std::lock_guard<std::mutex> lock(g_recordingOutputMutex);
-            ClearOldTraceFile(g_recordingOutput, g_currentTraceParams.fileLimit);
+            ClearOldTraceFile(g_recordingOutput, g_currentTraceParams.fileLimit,
+                              g_ProductConfigParser->GetRecordFileSizeKb());
         }
         // Generate file name
         std::string outputFileName = GenerateTraceFileName(TRACE_RECORDING);
@@ -1319,8 +1330,10 @@ TraceErrorCode HandleDumpResult(TraceRetInfo& traceRetInfo, std::string& reOutPa
     if (!g_traceJsonParser->ParseTraceJson(TRACE_SNAPSHOT_FILE_AGE)) {
         HILOG_WARN(LOG_CORE, "ProcessDump: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
     }
-    if ((!IsRootVersion()) || g_traceJsonParser->GetSnapShotFileAge()) {
-        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
+    if ((!IsRootVersion()) || g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::ENABLE ||
+        (g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::UNKNOWN
+        && g_traceJsonParser->GetSnapShotFileAge())) {
+        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec, g_ProductConfigParser->GetSnapshotFileSizeKb());
     }
 
     if (traceRetInfo.outputFiles.empty()) {
