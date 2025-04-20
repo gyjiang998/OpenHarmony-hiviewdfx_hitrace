@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2024 Huawei Device Co., Ltd.
+ * Copyright (C) 2023-2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -140,10 +140,6 @@ struct ChildProcessRet {
     uint64_t traceStartTime;
     uint64_t traceEndTime;
 };
-
-#ifndef PAGE_SIZE
-constexpr size_t PAGE_SIZE = 4096;
-#endif
 
 const int BUFFER_SIZE = 256 * PAGE_SIZE; // 1M
 
