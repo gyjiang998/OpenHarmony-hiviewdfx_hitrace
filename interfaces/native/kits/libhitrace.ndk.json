@@ -76,5 +76,23 @@
     },
     {
         "name": "OH_HiTrace_IdToBytes"
+    },
+    {
+        "name": "OH_HiTrace_StartTraceEx"
+    },
+    {
+        "name": "OH_HiTrace_FinishTraceEx"
+    },
+    {
+        "name": "OH_HiTrace_StartAsyncTraceEx"
+    },
+    {
+        "name": "OH_HiTrace_FinishAsyncTraceEx"
+    },
+    {
+        "name": "OH_HiTrace_CountTraceEx"
+    },
+    {
+        "name": "OH_HiTrace_IsTraceEnabled"
     }
 ]
