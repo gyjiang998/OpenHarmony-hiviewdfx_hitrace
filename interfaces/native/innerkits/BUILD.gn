@@ -182,8 +182,13 @@ ohos_shared_library("hitrace_meter") {
   subsystem_name = "hiviewdfx"
 }
 
-ohos_shared_library("hitrace_option") {
+ohos_shared_library("libhitrace_option") {
   branch_protector_ret = "pac_ret"
+
+  include_dirs = [ "include" ]
+  sources = [
+    "src/hitrace_option/hitrace_option.cpp"
+  ]
 
   external_deps = []
   if (defined(ohos_lite)) {
@@ -192,6 +197,9 @@ ohos_shared_library("hitrace_option") {
     external_deps += [ "hilog:libhilog" ]
   }
 
+  external_deps += [
+    "init:libbegetutil"
+  ]
   output_extension = "so"
 
   innerapi_tags = [

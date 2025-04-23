@@ -38,6 +38,7 @@ enum TraceErrorCode : uint8_t {
     EPOLL_WAIT_ERROR = 9,
     PIPE_CREATE_ERROR = 10,
     INVALID_MAX_DURATION = 11,
+    WRITE_NODE_ERROR = 12,
     UNSET = 255,
 };
 
@@ -130,6 +131,9 @@ std::vector<std::pair<std::string, int>> GetTraceFilesTable();
 */
 void SetTraceFilesTable(const std::vector<std::pair<std::string, int>>& traceFilesTable);
 
+/**
+ * Set Tracing On Node
+ */
 TraceErrorCode SetTraceStatus(bool enable);
 } // Hitrace
 

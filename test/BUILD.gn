@@ -29,6 +29,7 @@ group("hitrace_unittest") {
     "unittest:HitraceEventTest",
     "unittest:HitraceMeterNDKTest",
     "unittest:HitraceMeterTest",
+    "unittest:HitraceOptionTest",
     "unittest:HitraceUtilsTest",
   ]
   if (support_jsapi) {

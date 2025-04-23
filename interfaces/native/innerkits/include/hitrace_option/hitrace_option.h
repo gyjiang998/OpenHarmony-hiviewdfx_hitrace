@@ -16,6 +16,10 @@
 #ifndef HITRACE_OPTION_H
 #define HITRACE_OPTION_H
 
+
+#include <cstdint>
+#include <string>
+
 namespace OHOS {
 namespace HiviewDFX {
 namespace Hitrace {
@@ -26,10 +30,10 @@ int32_t AddTelemetryPid(const pid_t pid);
 
 int32_t ClearTelemetryPid();
 
-int32_t FilterAppTrace(const std::string& app, int32_t pid);
+int32_t FilterAppTrace(const std::string& app, pid_t pid);
 
-}
-}
-}
+} // namespace Hitrace
+} // namespace HiviewDFX
+} // namespace OHOS
 
 #endif // HITRACE_OPTION_H
