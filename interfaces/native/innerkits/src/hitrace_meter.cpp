@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "common_define.h"
+#include "common_utils.h"
 #include "securec.h"
 #include "hilog/log.h"
 #include "param/sys_param.h"
@@ -74,9 +75,7 @@ const char* const EMPTY = "";
 
 constexpr int VAR_NAME_MAX_SIZE = 400;
 constexpr int NAME_NORMAL_LEN = 512;
-constexpr int RECORD_SIZE_MAX = 512;
-constexpr int NAME_SIZE_MAX = 320;
-constexpr int CATEGORY_SIZE_MAX = 64;
+constexpr int RECORD_SIZE_MAX = 1024;
 
 static const int PID_BUF_SIZE = 6;
 static char g_pid[PID_BUF_SIZE];
@@ -185,18 +184,28 @@ static void UpdateSysParamTags()
     const char* paramValue = CachedParameterGetChanged(g_cachedHandle, &changed);
     if (UNEXPECTANTLY(changed == 1) && paramValue != nullptr) {
         uint64_t tags = 0;
-        tags = strtoull(paramValue, nullptr, 0);
+        if (!OHOS::HiviewDFX::Hitrace::StringToUint64(paramValue, tags)) {
+            return;
+        }
         g_tagsProperty = (tags | HITRACE_TAG_ALWAYS) & HITRACE_TAG_VALID_MASK;
     }
     int appPidChanged = 0;
     const char* paramPid = CachedParameterGetChanged(g_appPidCachedHandle, &appPidChanged);
     if (UNEXPECTANTLY(appPidChanged == 1) && paramPid != nullptr) {
-        g_appTagMatchPid = strtoll(paramPid, nullptr, 0);
+        int64_t appTagMatchPid = -1;
+        if (!OHOS::HiviewDFX::Hitrace::StringToInt64(paramPid, appTagMatchPid)) {
+            return;
+        }
+        g_appTagMatchPid = appTagMatchPid;
     }
     int levelThresholdChanged = 0;
     const char* paramLevel = CachedParameterGetChanged(g_levelThresholdCachedHandle, &levelThresholdChanged);
     if (UNEXPECTANTLY(levelThresholdChanged == 1) && paramLevel != nullptr) {
-        g_levelThreshold = static_cast<HiTraceOutputLevel>(strtoll(paramLevel, nullptr, 0));
+        int64_t levelThreshold = 0;
+        if (!OHOS::HiviewDFX::Hitrace::StringToInt64(paramLevel, levelThreshold)) {
+            return;
+        }
+        g_levelThreshold = static_cast<HiTraceOutputLevel>(levelThreshold);
     }
 }
 
@@ -654,21 +663,21 @@ static int FmtSyncBeginRecord(TraceMarker& traceMarker, const char* bitsStr,
                           HiTraceId(*traceMarker.hiTraceIdStruct);
     if (hiTraceId.IsValid()) {
         if (*(traceMarker.customArgs) == '\0') {
-            bytes = snprintf_s(record, size, size - 1, "B|%s|H:[%llx,%llx,%llx]#%.*s|%c%s", g_pid,
-                hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), NAME_SIZE_MAX,
+            bytes = snprintf_s(record, size, size - 1, "B|%s|H:[%llx,%llx,%llx]#%s|%c%s", g_pid,
+                hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
                 traceMarker.name, g_traceLevel[traceMarker.level], bitsStr);
         } else {
-            bytes = snprintf_s(record, size, size - 1, "B|%s|H:[%llx,%llx,%llx]#%.*s|%c%s|%s", g_pid,
-                hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(), NAME_SIZE_MAX,
+            bytes = snprintf_s(record, size, size - 1, "B|%s|H:[%llx,%llx,%llx]#%s|%c%s|%s", g_pid,
+                hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
                 traceMarker.name, g_traceLevel[traceMarker.level], bitsStr, traceMarker.customArgs);
         }
     } else {
         if (*(traceMarker.customArgs) == '\0') {
-            bytes = snprintf_s(record, size, size - 1, "B|%s|H:%.*s|%c%s", g_pid,
-                NAME_SIZE_MAX, traceMarker.name, g_traceLevel[traceMarker.level], bitsStr);
+            bytes = snprintf_s(record, size, size - 1, "B|%s|H:%s|%c%s", g_pid,
+                traceMarker.name, g_traceLevel[traceMarker.level], bitsStr);
         } else {
-            bytes = snprintf_s(record, size, size - 1, "B|%s|H:%.*s|%c%s|%s", g_pid,
-                NAME_SIZE_MAX, traceMarker.name, g_traceLevel[traceMarker.level], bitsStr, traceMarker.customArgs);
+            bytes = snprintf_s(record, size, size - 1, "B|%s|H:%s|%c%s|%s", g_pid,
+                traceMarker.name, g_traceLevel[traceMarker.level], bitsStr, traceMarker.customArgs);
         }
     }
     if (bytes == -1) {
@@ -687,32 +696,32 @@ static int FmtAsyncBeginRecord(TraceMarker& traceMarker, const char* bitsStr,
                           HiTraceId(*traceMarker.hiTraceIdStruct);
     if (hiTraceId.IsValid()) {
         if (*(traceMarker.customCategory) == '\0' && *(traceMarker.customArgs) == '\0') {
-            bytes = snprintf_s(record, size, size - 1, "S|%s|H:[%llx,%llx,%llx]#%.*s|%lld|%c%s", g_pid,
+            bytes = snprintf_s(record, size, size - 1, "S|%s|H:[%llx,%llx,%llx]#%s|%lld|%c%s", g_pid,
                 hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
-                NAME_SIZE_MAX, traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level], bitsStr);
+                traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level], bitsStr);
         } else if (*(traceMarker.customArgs) == '\0') {
-            bytes = snprintf_s(record, size, size - 1, "S|%s|H:[%llx,%llx,%llx]#%.*s|%lld|%c%s|%.*s", g_pid,
+            bytes = snprintf_s(record, size, size - 1, "S|%s|H:[%llx,%llx,%llx]#%s|%lld|%c%s|%s", g_pid,
                 hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
-                NAME_SIZE_MAX, traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level], bitsStr,
-                CATEGORY_SIZE_MAX, traceMarker.customCategory);
+                traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level],
+                bitsStr, traceMarker.customCategory);
         } else {
-            bytes = snprintf_s(record, size, size - 1, "S|%s|H:[%llx,%llx,%llx]#%.*s|%lld|%c%s|%.*s|%s", g_pid,
+            bytes = snprintf_s(record, size, size - 1, "S|%s|H:[%llx,%llx,%llx]#%s|%lld|%c%s|%s|%s", g_pid,
                 hiTraceId.GetChainId(), hiTraceId.GetSpanId(), hiTraceId.GetParentSpanId(),
-                NAME_SIZE_MAX, traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level], bitsStr,
-                CATEGORY_SIZE_MAX, traceMarker.customCategory, traceMarker.customArgs);
+                traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level],
+                bitsStr, traceMarker.customCategory, traceMarker.customArgs);
         }
     } else {
         if (*(traceMarker.customCategory) == '\0' && *(traceMarker.customArgs) == '\0') {
-            bytes = snprintf_s(record, size, size - 1, "S|%s|H:%.*s|%lld|%c%s", g_pid, NAME_SIZE_MAX,
+            bytes = snprintf_s(record, size, size - 1, "S|%s|H:%s|%lld|%c%s", g_pid,
                 traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level], bitsStr);
         } else if (*(traceMarker.customArgs) == '\0') {
-            bytes = snprintf_s(record, size, size - 1, "S|%s|H:%.*s|%lld|%c%s|%.*s", g_pid, NAME_SIZE_MAX,
-                traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level], bitsStr, CATEGORY_SIZE_MAX,
-                traceMarker.customCategory);
+            bytes = snprintf_s(record, size, size - 1, "S|%s|H:%s|%lld|%c%s|%s", g_pid,
+                traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level],
+                bitsStr, traceMarker.customCategory);
         } else {
-            bytes = snprintf_s(record, size, size - 1, "S|%s|H:%.*s|%lld|%c%s|%.*s|%s", g_pid, NAME_SIZE_MAX,
-                traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level], bitsStr, CATEGORY_SIZE_MAX,
-                traceMarker.customCategory, traceMarker.customArgs);
+            bytes = snprintf_s(record, size, size - 1, "S|%s|H:%s|%lld|%c%s|%s|%s", g_pid,
+                traceMarker.name, traceMarker.value, g_traceLevel[traceMarker.level],
+                bitsStr, traceMarker.customCategory, traceMarker.customArgs);
         }
     }
     if (bytes == -1) {
@@ -730,13 +739,13 @@ static int FmtOtherTypeRecord(TraceMarker& traceMarker, const char* bitsStr,
                           HiTraceChain::GetId() :
                           HiTraceId(*traceMarker.hiTraceIdStruct);
     if (hiTraceId.IsValid()) {
-        bytes = snprintf_s(record, size, size - 1, "%c|%s|H:[%llx,%llx,%llx]#%.*s|%lld|%c%s",
+        bytes = snprintf_s(record, size, size - 1, "%c|%s|H:[%llx,%llx,%llx]#%s|%lld|%c%s",
             g_markTypes[traceMarker.type], g_pid, hiTraceId.GetChainId(), hiTraceId.GetSpanId(),
-            hiTraceId.GetParentSpanId(), NAME_SIZE_MAX, traceMarker.name, traceMarker.value,
+            hiTraceId.GetParentSpanId(), traceMarker.name, traceMarker.value,
             g_traceLevel[traceMarker.level], bitsStr);
     } else {
-        bytes = snprintf_s(record, size, size - 1, "%c|%s|H:%.*s|%lld|%c%s",
-            g_markTypes[traceMarker.type], g_pid, NAME_SIZE_MAX, traceMarker.name,
+        bytes = snprintf_s(record, size, size - 1, "%c|%s|H:%s|%lld|%c%s",
+            g_markTypes[traceMarker.type], g_pid, traceMarker.name,
             traceMarker.value, g_traceLevel[traceMarker.level], bitsStr);
     }
     if (bytes == -1) {
@@ -769,8 +778,12 @@ void AddHitraceMeterMarker(TraceMarker& traceMarker)
         if (traceMarker.tag & HITRACE_TAG_COMMERCIAL) {
             traceMarker.level = HITRACE_LEVEL_COMMERCIAL;
         }
+        int pid = 0;
+        if (!OHOS::HiviewDFX::Hitrace::StringToInt(g_pid, pid)) {
+            return;
+        }
         if ((traceMarker.level < g_levelThreshold) ||
-            (traceMarker.tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != std::stoi(g_pid))) {
+            (traceMarker.tag == HITRACE_TAG_APP && g_appTagMatchPid > 0 && g_appTagMatchPid != pid)) {
             return;
         }
         char record[RECORD_SIZE_MAX + 1] = {0};
@@ -810,49 +823,6 @@ void SetpidHasReload(bool ispidHasReload)
     g_pidHasReload = ispidHasReload;
 }
 
-void SetAppFd(int appFd)
-{
-    g_appFd = appFd;
-}
-
-void GetSetMainThreadInfo()
-{
-    SetMainThreadInfo();
-}
-
-void GetSetCommStr()
-{
-    SetCommStr();
-}
-
-void SetTraceBuffer(int size)
-{
-    GetTraceBuffer(size);
-}
-
-void SetAddHitraceMeterMarker(uint64_t tag, const std::string& name)
-{
-    TraceMarker traceMarker = {MARKER_BEGIN, HITRACE_LEVEL_INFO, tag, 0, name.c_str(), EMPTY, EMPTY};
-    AddHitraceMeterMarker(traceMarker);
-}
-
-void SetWriteToTraceMarker(const char* buf, const int count)
-{
-    WriteToTraceMarker(buf, count);
-}
-
-void SetGetProcData(const char* file)
-{
-    GetProcData(file, g_appName, NAME_NORMAL_LEN);
-}
-
-void SetCachedHandleAndAppPidCachedHandle(CachedHandle cachedHandle, CachedHandle appPidCachedHandle)
-{
-    g_cachedHandle = cachedHandle;
-    g_appPidCachedHandle = appPidCachedHandle;
-    UpdateSysParamTags();
-}
-
 void SetCachedHandle(CachedHandle cachedHandle, CachedHandle appPidCachedHandle,
     CachedHandle levelThresholdCachedHandle)
 {
@@ -864,46 +834,12 @@ void SetCachedHandle(CachedHandle cachedHandle, CachedHandle appPidCachedHandle,
 
 void SetMarkerFd(int markerFd)
 {
-    if (markerFd != -1) {
-        g_markerFd = -1;
-    }
-}
-
-void SetWriteAppTrace(TraceFlag appFlag, const std::string& name, const int64_t value, bool tid)
-{
-    if (tid) {
-        g_tgid = getproctid();
-    }
-    g_appFlag = appFlag;
-    TraceMarker traceMarker = {MARKER_BEGIN, HITRACE_LEVEL_INFO, HITRACE_TAG_APP, value, name.c_str(), EMPTY, EMPTY};
-    WriteAppTrace(traceMarker);
+    g_markerFd = -1;
 }
 
 void SetWriteOnceLog(LogLevel loglevel, const std::string& logStr, bool& isWrite)
 {
     WriteOnceLog(loglevel, logStr, isWrite);
-}
-
-void SetappTracePrefix(const std::string& appTracePrefix)
-{
-    g_appTracePrefix = appTracePrefix;
-}
-
-void SetMarkerType(TraceFlag appFlag, const std::string& name, const int64_t value, bool tid)
-{
-    if (tid) {
-        g_tgid = getproctid();
-    }
-    g_appFlag = appFlag;
-    TraceMarker traceMarker = {MARKER_ASYNC_BEGIN, HITRACE_LEVEL_INFO, HITRACE_TAG_APP,
-                               value, name.c_str(), EMPTY, EMPTY};
-    WriteAppTrace(traceMarker);
-}
-
-void SetWriteAppTraceLong(const int len, const std::string& name, const int64_t value)
-{
-    TraceMarker traceMarker = {MARKER_BEGIN, HITRACE_LEVEL_INFO, HITRACE_TAG_APP, value, name.c_str(), EMPTY, EMPTY};
-    WriteAppTraceLong(len, traceMarker);
 }
 #endif
 
@@ -1343,7 +1279,10 @@ HitracePerfScoped::HitracePerfScoped(bool isDebug, uint64_t tag, const std::stri
         return;
     }
     struct perf_event_attr peIns;
-    (void)memset_s(&peIns, sizeof(struct perf_event_attr), 0, sizeof(struct perf_event_attr));
+    if (memset_s(&peIns, sizeof(struct perf_event_attr), 0, sizeof(struct perf_event_attr)) != EOK) {
+        err_ = errno;
+        return;
+    }
     peIns.type = PERF_TYPE_HARDWARE;
     peIns.size = sizeof(struct perf_event_attr);
     peIns.config = PERF_COUNT_HW_INSTRUCTIONS;
@@ -1356,7 +1295,10 @@ HitracePerfScoped::HitracePerfScoped(bool isDebug, uint64_t tag, const std::stri
         return;
     }
     struct perf_event_attr peCycles;
-    (void)memset_s(&peCycles, sizeof(struct perf_event_attr), 0, sizeof(struct perf_event_attr));
+    if (memset_s(&peCycles, sizeof(struct perf_event_attr), 0, sizeof(struct perf_event_attr)) != EOK) {
+        err_ = errno;
+        return;
+    }
     peCycles.type = PERF_TYPE_HARDWARE;
     peCycles.size = sizeof(struct perf_event_attr);
     peCycles.config = PERF_COUNT_HW_CPU_CYCLES;

@@ -33,8 +33,6 @@ namespace HitraceTest {
 #define LOG_TAG "HitraceTest"
 #endif
 
-constexpr int NAME_SIZE_MAX = 320;
-constexpr int CATEGORY_SIZE_MAX = 64;
 constexpr int HITRACEID_LEN = 64;
 const char g_traceLevel[4] = {'D', 'I', 'C', 'M'};
 static std::string g_traceRootPath;
@@ -196,10 +194,10 @@ bool GetTraceResult(TraceInfo& traceInfo, const std::vector<std::string>& list,
         chainStr = GetRecord(traceInfo.hiTraceId);
     }
     SetNullptrToEmpty(traceInfo);
-    std::string name = std::string(traceInfo.name).substr(0, NAME_SIZE_MAX);
-    std::string customCategory = std::string(traceInfo.customCategory).substr(0, CATEGORY_SIZE_MAX);
-    std::string recordStr = std::string(1, traceInfo.type) + SEPARATOR + g_pid + SEPARATOR;
+    std::string name = std::string(traceInfo.name);
+    std::string customCategory = std::string(traceInfo.customCategory);
     std::string customArgs = std::string(traceInfo.customArgs);
+    std::string recordStr = std::string(1, traceInfo.type) + SEPARATOR + g_pid + SEPARATOR;
     if (traceInfo.type == 'E') {
         recordStr += g_traceLevel[traceInfo.level] + bitsStr;
     } else {

@@ -14,6 +14,9 @@
  */
 
 #include <gtest/gtest.h>
+#include <vector>
+#include <string>
+#include <sys/stat.h>
 
 #include "common_define.h"
 #include "common_utils.h"
@@ -85,6 +88,41 @@ void HitraceMeterTest::TearDown(void)
     ASSERT_TRUE(SetPropertyInner(TRACE_TAG_ENABLE_FLAGS, "0")) << "TearDown: Setting enableflags failed.";
     ASSERT_TRUE(SetFtrace(TRACING_ON_NODE, false)) << "TearDown: Setting tracing_on failed.";
     ASSERT_TRUE(CleanTrace()) << "TearDown: Cleaning trace failed.";
+}
+
+static void GetLibPathsBySystemBits(std::vector<std::string> &filePaths)
+{
+    std::vector<std::string> lib64FilePaths = {
+        "/system/lib64/chipset-pub-sdk/libhitracechain.so",
+        "/system/lib64/chipset-pub-sdk/libhitrace_meter.so",
+        "/system/lib64/libhitrace_meter_rust.dylib.so",
+        "/system/lib64/libhitracechain.dylib.so",
+        "/system/lib64/libhitracechain_c_wrapper.so",
+        "/system/lib64/module/libhitracechain_napi.z.so",
+        "/system/lib64/module/libhitracemeter_napi.z.so",
+        "/system/lib64/ndk/libhitrace_ndk.z.so",
+        "/system/lib64/platformsdk/libcj_hitracechain_ffi.z.so",
+        "/system/lib64/platformsdk/libcj_hitracemeter_ffi.z.so",
+        "/system/lib64/platformsdk/libhitrace_dump.z.so"
+    };
+    std::vector<std::string> libFilePaths = {
+        "/system/lib/chipset-pub-sdk/libhitracechain.so",
+        "/system/lib/chipset-pub-sdk/libhitrace_meter.so",
+        "/system/lib/libhitrace_meter_rust.dylib.so",
+        "/system/lib/libhitracechain.dylib.so",
+        "/system/lib/libhitracechain_c_wrapper.so",
+        "/system/lib/module/libhitracechain_napi.z.so",
+        "/system/lib/module/libhitracemeter_napi.z.so",
+        "/system/lib/ndk/libhitrace_ndk.z.so",
+        "/system/lib/platformsdk/libcj_hitracechain_ffi.z.so",
+        "/system/lib/platformsdk/libcj_hitracemeter_ffi.z.so",
+        "/system/lib/platformsdk/libhitrace_dump.z.so"
+    };
+#ifdef __LP64__
+    filePaths.insert(filePaths.end(), lib64FilePaths.begin(), lib64FilePaths.end());
+#else
+    filePaths.insert(filePaths.end(), libFilePaths.begin(), libFilePaths.end());
+#endif
 }
 
 /**
@@ -384,39 +422,27 @@ HWTEST_F(HitraceMeterTest, SyncTraceInterfaceTest007, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "SyncTraceInterfaceTest007: start.";
 
-    // Each line contains 75 characters, and the longName has a total length of 325 characters.
-    std::string longName = "SyncTraceInterfaceTest007SyncTraceInterfaceTest007SyncTraceInterfaceTest007";
-    longName += "SyncTraceInterfaceTest007SyncTraceInterfaceTest007SyncTraceInterfaceTest007";
-    longName += "SyncTraceInterfaceTest007SyncTraceInterfaceTest007SyncTraceInterfaceTest007";
-    longName += "SyncTraceInterfaceTest007SyncTraceInterfaceTest007SyncTraceInterfaceTest007";
-    longName += "SyncTraceInterfaceTest007";
-    // Each line contains 50 characters, and the longCustomArgs has a total length of 199 characters.
-    std::string longCustomArgs = "key=value,key=value,key=value,key=value,key=value,";
-    longCustomArgs += "key=value,key=value,key=value,key=value,key=value,";
-    longCustomArgs += "key=value,key=value,key=value,key=value,key=value,";
-    longCustomArgs += "key=value,key=value,key=value,key=value,key=value";
+    // Each iteration adds 25 characters, resulting in a total string length of 1000 characters.
+    std::string longName = "";
+    for (int i = 0; i < 40; i++) {
+        longName += "SyncTraceInterfaceTest007";
+    }
+    std::string longCustomArgs = "key=value,key=value,key=value,key=value,key=value";
 
     StartTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, longName.c_str(), longCustomArgs.c_str());
     FinishTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG);
 
-    // Parameter name is limited to 320 characters in the trace output.
-    // The total length of the trace output is limited to 512 characters.
-    std::string realName = longName.substr(0, 320);
-    std::string expectRecord = std::string("B|") + g_pid + LABEL_HEADER + realName + std::string("|M30|");
-    int remainLength = RECORD_SIZE_MAX - expectRecord.length();
-    std::string realCustomArgs = longCustomArgs.substr(0, remainLength);
-    expectRecord += realCustomArgs;
+    std::string expectRecord = std::string("B|") + g_pid + LABEL_HEADER + longName +
+                               std::string("|M30|") + longCustomArgs;
+    if (IsHmKernel()) {
+        expectRecord = expectRecord.substr(0, 512);
+    } else {
+        expectRecord = expectRecord.substr(0, 1024);
+    }
 
     std::vector<std::string> list = ReadTrace();
-    char record[RECORD_SIZE_MAX + 1] = {0};
-    TraceInfo traceInfo = {'B', HITRACE_LEVEL_COMMERCIAL, TAG, 0, longName.c_str(), "", longCustomArgs.c_str()};
-    bool isStartSuc = GetTraceResult(traceInfo, list, record);
-    int ret = strcmp(expectRecord.c_str(), record);
-    ASSERT_EQ(ret, 0) << "\nexpectRecord=\"" << expectRecord << "\"\nrecord=\"" << record <<"\"";
-    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
-    traceInfo.type = 'E';
-    bool isFinishSuc = GetTraceResult(traceInfo, list, record);
-    ASSERT_TRUE(isFinishSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+    bool isStartSuc = FindResult(expectRecord, list);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << expectRecord << "\" from trace.";
 
     GTEST_LOG_(INFO) << "SyncTraceInterfaceTest007: end.";
 }
@@ -694,6 +720,45 @@ HWTEST_F(HitraceMeterTest, SyncTraceInterfaceTest014, TestSize.Level1)
 }
 
 /**
+ * @tc.name: SyncTraceInterfaceTest015
+ * @tc.desc: Testing customArgs is empty string with HiTraceId
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceMeterTest, SyncTraceInterfaceTest015, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "SyncTraceInterfaceTest015: start.";
+
+    const char* name = "SyncTraceInterfaceTest015";
+    const char* customArgs = "key=value";
+
+    HiTraceId hiTraceId = HiTraceChain::Begin(name, HiTraceFlag::HITRACE_FLAG_DEFAULT);
+    StartTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, "");
+    FinishTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG);
+    StartTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, customArgs);
+    FinishTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG);
+    HiTraceChain::End(hiTraceId);
+
+    std::vector<std::string> list = ReadTrace();
+    char record[RECORD_SIZE_MAX + 1] = {0};
+    TraceInfo traceInfo = {'B', HITRACE_LEVEL_COMMERCIAL, TAG, 0, name, "", "", &hiTraceId};
+    bool isStartSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+    traceInfo.type = 'E';
+    bool isFinishSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isFinishSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+
+    traceInfo.customArgs = customArgs;
+    traceInfo.type = 'B';
+    isStartSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+    traceInfo.type = 'E';
+    isFinishSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isFinishSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+
+    GTEST_LOG_(INFO) << "SyncTraceInterfaceTest015: end.";
+}
+
+/**
  * @tc.name: AsyncTraceInterfaceTest001
  * @tc.desc: Testing StartAsyncTraceEx and FinishAsyncTraceEx with HiTraceId
  * @tc.type: FUNC
@@ -746,48 +811,38 @@ HWTEST_F(HitraceMeterTest, AsyncTraceInterfaceTest002, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "AsyncTraceInterfaceTest002: start.";
 
-    // Each line contains 78 characters, and the longName has a total length of 338 characters.
-    std::string longName = "AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002";
-    longName += "AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002";
-    longName += "AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002";
-    longName += "AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002AsyncTraceInterfaceTest002";
-    longName += "AsyncTraceInterfaceTest002";
-    // The longCustomCategory has a total length of 72 characters.
-    std::string longCustomCategory = "CategoryTestCategoryTestCategoryTestCategoryTestCategoryTestCategoryTest";
-    // Each line contains 50 characters, and the longCustomArgs has a total length of 199 characters.
-    std::string longCustomArgs = "key=value,key=value,key=value,key=value,key=value,";
-    longCustomArgs += "key=value,key=value,key=value,key=value,key=value,";
-    longCustomArgs += "key=value,key=value,key=value,key=value,key=value,";
-    longCustomArgs += "key=value,key=value,key=value,key=value,key=value";
+    // Each iteration adds 26 characters, resulting in a total string length of 1040 characters.
+    std::string longName = "";
+    for (int i = 0; i < 40; i++) {
+        longName += "AsyncTraceInterfaceTest002";
+    }
+    std::string longCustomCategory = "CategoryTestCategoryTest";
+    std::string longCustomArgs = "key=value,key=value,key=value,key=value,key=value";
     int32_t taskId = 2;
 
     StartAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, longName.c_str(), taskId,
                       longCustomCategory.c_str(), longCustomArgs.c_str());
     FinishAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, longName.c_str(), taskId);
 
-    // Parameter name is limited to 320 characters in the trace output.
-    // Parameter customCategory is limited to 64 characters in the trace output.
-    // The total length of the trace output is limited to 512 characters.
-    std::string realName = longName.substr(0, 320);
-    std::string realCustomCategory = longCustomCategory.substr(0, 64);
-    std::string expectRecord = std::string("S|") + g_pid + LABEL_HEADER + realName + VERTICAL_LINE +
-                               std::to_string(taskId) + std::string("|M30|") + realCustomCategory + VERTICAL_LINE;
-    int remainLength = RECORD_SIZE_MAX - expectRecord.length();
-    std::string realCustomArgs = longCustomArgs.substr(0, remainLength);
-    expectRecord += realCustomArgs;
+    std::string expectStartAsyncRecord = std::string("S|") + g_pid + LABEL_HEADER + longName +
+        VERTICAL_LINE + std::to_string(taskId) + std::string("|M30|") + longCustomCategory +
+        VERTICAL_LINE + longCustomArgs;
+    std::string expectFinishAsyncRecord = std::string("F|") + g_pid + LABEL_HEADER + longName +
+        VERTICAL_LINE + std::to_string(taskId) + std::string("|M30");
+    if (IsHmKernel()) {
+        expectStartAsyncRecord = expectStartAsyncRecord.substr(0, 512);
+        expectFinishAsyncRecord = expectFinishAsyncRecord.substr(0, 512);
+    } else {
+        expectStartAsyncRecord = expectStartAsyncRecord.substr(0, 1024);
+        expectFinishAsyncRecord = expectFinishAsyncRecord.substr(0, 1024);
+    }
 
     std::vector<std::string> list = ReadTrace();
-    char record[RECORD_SIZE_MAX + 1] = {0};
-    TraceInfo traceInfo = {
-        'S', HITRACE_LEVEL_COMMERCIAL, TAG, taskId, longName.c_str(), longCustomCategory.c_str(), longCustomArgs.c_str()
-    };
-    bool isStartSuc = GetTraceResult(traceInfo, list, record);
-    int ret = strcmp(expectRecord.c_str(), record);
-    ASSERT_EQ(ret, 0) << "\nexpectRecord=\"" << expectRecord << "\"\nrecord=\"" << record <<"\"";
-    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
-    traceInfo.type = 'F';
-    bool isFinishSuc = GetTraceResult(traceInfo, list, record);
-    ASSERT_TRUE(isFinishSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+    bool isStartSuc = FindResult(expectStartAsyncRecord, list);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << expectStartAsyncRecord << "\" from trace.";
+
+    bool isFinishSuc = FindResult(expectFinishAsyncRecord, list);
+    ASSERT_TRUE(isFinishSuc) << "Hitrace can't find \"" << expectFinishAsyncRecord << "\" from trace.";
 
     GTEST_LOG_(INFO) << "AsyncTraceInterfaceTest002: end.";
 }
@@ -1126,6 +1181,52 @@ HWTEST_F(HitraceMeterTest, AsyncTraceInterfaceTest010, TestSize.Level1)
 }
 
 /**
+ * @tc.name: AsyncTraceInterfaceTest011
+ * @tc.desc: Testing customCategory and customArgs are empty strings with HiTraceId
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceMeterTest, AsyncTraceInterfaceTest011, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "AsyncTraceInterfaceTest011: start.";
+
+    const char* name = "AsyncTraceInterfaceTest011";
+    const char* customCategory = "test";
+    const char* customArgs = "key=value";
+    int32_t taskId = 11;
+
+    ASSERT_TRUE(CleanTrace());
+    HiTraceId hiTraceId = HiTraceChain::Begin(name, HiTraceFlag::HITRACE_FLAG_DEFAULT);
+    StartAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId, customCategory, customArgs);
+    FinishAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId);
+    StartAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId, "", "");
+    FinishAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId);
+    StartAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId, "", customArgs);
+    FinishAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId);
+    StartAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId, customCategory, "");
+    FinishAsyncTraceEx(HITRACE_LEVEL_COMMERCIAL, TAG, name, taskId);
+    HiTraceChain::End(hiTraceId);
+
+    std::vector<std::string> list = ReadTrace();
+    char record[RECORD_SIZE_MAX + 1] = {0};
+    TraceInfo traceInfo = {'S', HITRACE_LEVEL_COMMERCIAL, TAG, taskId, name, customCategory, customArgs, &hiTraceId};
+    bool isStartSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+    traceInfo.customCategory = "";
+    traceInfo.customArgs = "";
+    isStartSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+    traceInfo.customArgs = customArgs;
+    isStartSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+    traceInfo.customCategory = customCategory;
+    traceInfo.customArgs = "";
+    isStartSuc = GetTraceResult(traceInfo, list, record);
+    ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
+
+    GTEST_LOG_(INFO) << "AsyncTraceInterfaceTest011: end.";
+}
+
+/**
  * @tc.name: CountTraceInterfaceTest001
  * @tc.desc: Testing CountTraceEx
  * @tc.type: FUNC
@@ -1336,15 +1437,15 @@ HWTEST_F(HitraceMeterTest, CaptureAppTraceTest001, TestSize.Level2)
     GTEST_LOG_(INFO) << "CaptureAppTraceTest001: start.";
 
     int fileSize = 100 * 1024 * 1024; // 100M
-    std::string fileName = "";
+    std::string filePath = "/data/test.ftrace";
 
-    int ret = StartCaptureAppTrace(TraceFlag(0), TAG, fileSize, fileName);
+    int ret = StartCaptureAppTrace(TraceFlag(0), TAG, fileSize, filePath);
     ASSERT_EQ(ret, RetType::RET_FAIL_INVALID_ARGS);
-    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, HITRACE_TAG_NOT_READY, fileSize, fileName);
+    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, HITRACE_TAG_NOT_READY, fileSize, filePath);
     ASSERT_EQ(ret, RetType::RET_FAIL_INVALID_ARGS);
-    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, HITRACE_TAG_USB, fileSize, fileName);
+    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, HITRACE_TAG_USB, fileSize, filePath);
     ASSERT_EQ(ret, RetType::RET_FAIL_INVALID_ARGS);
-    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, TAG, (1ULL << 63), fileName);
+    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, TAG, (1ULL << 63), filePath);
     ASSERT_EQ(ret, RetType::RET_FAIL_INVALID_ARGS);
 
     GTEST_LOG_(INFO) << "CaptureAppTraceTest001: end.";
@@ -1360,11 +1461,11 @@ HWTEST_F(HitraceMeterTest, CaptureAppTraceTest002, TestSize.Level2)
     GTEST_LOG_(INFO) << "CaptureAppTraceTest002: start.";
 
     int fileSize = 100 * 1024 * 1024; // 100M
-    std::string fileName = "";
+    std::string filePath = "/data/test.ftrace";
 
-    int ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, TAG, fileSize, fileName);
+    int ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, TAG, fileSize, filePath);
     ASSERT_EQ(ret, RetType::RET_SUCC);
-    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, TAG, fileSize, fileName);
+    ret = StartCaptureAppTrace(FLAG_MAIN_THREAD, TAG, fileSize, filePath);
     ASSERT_EQ(ret, RetType::RET_STARTED);
 
     ret = StopCaptureAppTrace();
@@ -1456,10 +1557,16 @@ HWTEST_F(HitraceMeterTest, CaptureAppTraceTest005, TestSize.Level1)
     GTEST_LOG_(INFO) << "CaptureAppTraceTest005: start.";
 
     int fileSize = 600 * 1024 * 1024; // 600MB
-    std::string filePath = "/data/test.ftrace";
+    std::string filePath = "";
 
     int ret = StartCaptureAppTrace(FLAG_ALL_THREAD, TAG, fileSize, filePath);
     ASSERT_EQ(ret, RetType::RET_SUCC);
+    size_t lastSlashPos = filePath.rfind('/');
+    ASSERT_NE(lastSlashPos, std::string::npos);
+    if (lastSlashPos != std::string::npos) {
+        filePath = "/data/local/tmp/" + filePath.substr(lastSlashPos + 1);
+    }
+    GTEST_LOG_(INFO) << filePath.c_str();
 
     const char* name = "CaptureAppTraceTest005";
     const char* customArgs = "key=value";
@@ -1592,6 +1699,42 @@ HWTEST_F(HitraceMeterTest, CaptureAppTraceTest008, TestSize.Level1)
     ASSERT_TRUE(isStartSuc) << "Hitrace can't find \"" << record << "\" from trace.";
 
     GTEST_LOG_(INFO) << "CaptureAppTraceTest008: end.";
+}
+
+/**
+ * @tc.name: ROMBaselineTest001
+ * @tc.desc: test the ROM baseline of the hitrace component
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceMeterTest, ROMBaselineTest001, TestSize.Level2)
+{
+    GTEST_LOG_(INFO) << "ROMBaselineTest001: start.";
+    std::vector<std::string> filePaths = {
+        "/system/etc/hiview/hitrace_utils.json",
+        "/system/etc/init/hitrace.cfg",
+        "/system/etc/param/hitrace.para",
+        "/system/etc/param/hitrace.para.dac",
+        "/system/bin/hitrace"
+    };
+    GetLibPathsBySystemBits(filePaths);
+    struct stat fileStat;
+    long long totalSize = 0;
+    constexpr long long sectorSize = 4;
+    for (const auto &filePath : filePaths) {
+        int ret = stat(filePath.c_str(), &fileStat);
+        if (ret != 0) {
+            EXPECT_EQ(ret, 0) << "Failed to get file size of " << filePath;
+        } else {
+            long long size = fileStat.st_size / 1024;
+            size = size + sectorSize - size % sectorSize;
+            GTEST_LOG_(INFO) << "File size of " << filePath << " is " << size << "KB";
+            totalSize += size;
+        }
+    }
+    printf("Total file size is %lldKB\n", totalSize);
+    constexpr long long baseline = 726;
+    EXPECT_LT(totalSize, baseline);
+    GTEST_LOG_(INFO) << "ROMBaselineTest001: end.";
 }
 
 /**

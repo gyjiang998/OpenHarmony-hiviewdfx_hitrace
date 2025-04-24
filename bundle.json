@@ -95,6 +95,12 @@
             "header_files": [],
             "header_base": []
           }
+        },
+        {
+          "name": "//base/hiviewdfx/hitrace/interfaces/cj/kits/ffi:cj_hitracechain_ffi"
+        },
+        {
+          "name": "//base/hiviewdfx/hitrace/interfaces/cj/kits/ffi:cj_hitracemeter_ffi"
         }
       ],
       "test": [
