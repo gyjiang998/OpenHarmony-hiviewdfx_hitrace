@@ -113,7 +113,8 @@ def parse_sched_switch_hm_new(data, one_event):
     expel = (remaining >> 13) & expel_mask     # 13-15 bit
     cgid = (remaining >> 16) & cgid_mask      # 16-20 bit
 
-    next_info = affinity + ',' + str(load) + ',' + str(group) + ',' + str(restricted) + ',' + str(expel) + \
+    # The load has been moved one bit to right before storing. Hence, it should be moved one bit to left.
+    next_info = affinity + ',' + str(load << 1) + ',' + str(group) + ',' + str(restricted) + ',' + str(expel) + \
         ',' + str(cgid)
 
     pstate_map = {0x0: 'R', 0x1: 'S', 0x2: 'D', 0x10: 'X', 0x100: 'R+'}
