@@ -51,52 +51,52 @@ static bool UpdateFileFd(const std::string& traceFile, int& fd)
 TraceSourceLinux::TraceSourceLinux(const std::string& tracefsPath, const std::string& traceFilePath) :
     tracefsPath_(tracefsPath), traceFilePath_(traceFilePath)
 {
-    fd_ = open(traceFilePath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644 : -rw-r--r--
-    if (fd_ < 0) {
+    traceFileFd_ = open(traceFilePath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644 : -rw-r--r--
+    if (traceFileFd_ < 0) {
         HILOG_ERROR(LOG_CORE, "TraceSourceLinux: open %{public}s failed.", traceFilePath.c_str());
     }
 }
 
 TraceSourceLinux::~TraceSourceLinux()
 {
-    if (fd_ != -1) {
-        close(fd_);
+    if (traceFileFd_ != -1) {
+        close(traceFileFd_);
     }
 }
 
 ITraceFileHdrContent* TraceSourceLinux::GetTraceFileHeader()
 {
-    return new TraceFileHdrLinux(fd_, tracefsPath_, traceFilePath_);
+    return new TraceFileHdrLinux(traceFileFd_, tracefsPath_, traceFilePath_);
 }
 
 ITraceCpuRawContent* TraceSourceLinux::GetTraceCpuRaw(const TraceDumpRequest& request)
 {
-    return new TraceCpuRawLinux(fd_, tracefsPath_, traceFilePath_, request);
+    return new TraceCpuRawLinux(traceFileFd_, tracefsPath_, traceFilePath_, request);
 }
 
 ITraceHeaderPageContent* TraceSourceLinux::GetTraceHeaderPage()
 {
-    return new TraceHeaderPageLinux(fd_, tracefsPath_, traceFilePath_);
+    return new TraceHeaderPageLinux(traceFileFd_, tracefsPath_, traceFilePath_);
 }
 
 ITracePrintkFmtContent* TraceSourceLinux::GetTracePrintkFmt()
 {
-    return new TracePrintkFmtLinux(fd_, tracefsPath_, traceFilePath_);
+    return new TracePrintkFmtLinux(traceFileFd_, tracefsPath_, traceFilePath_);
 }
 
 TraceEventFmtContent* TraceSourceLinux::GetTraceEventFmt()
 {
-    return new TraceEventFmtContent(fd_, tracefsPath_, traceFilePath_, false);
+    return new TraceEventFmtContent(traceFileFd_, tracefsPath_, traceFilePath_, false);
 }
 
 TraceCmdLinesContent* TraceSourceLinux::GetTraceCmdLines()
 {
-    return new TraceCmdLinesContent(fd_, tracefsPath_, traceFilePath_, false);
+    return new TraceCmdLinesContent(traceFileFd_, tracefsPath_, traceFilePath_, false);
 }
 
 TraceTgidsContent* TraceSourceLinux::GetTraceTgids()
 {
-    return new TraceTgidsContent(fd_, tracefsPath_, traceFilePath_, false);
+    return new TraceTgidsContent(traceFileFd_, tracefsPath_, traceFilePath_, false);
 }
 
 std::string TraceSourceLinux::GetTraceFilePath()
@@ -106,7 +106,7 @@ std::string TraceSourceLinux::GetTraceFilePath()
 
 bool TraceSourceLinux::UpdateTraceFile(const std::string& traceFilePath)
 {
-    if (!UpdateFileFd(traceFilePath, fd_)) {
+    if (!UpdateFileFd(traceFilePath, traceFileFd_)) {
         return false;
     }
     traceFilePath_ = traceFilePath;
@@ -116,52 +116,52 @@ bool TraceSourceLinux::UpdateTraceFile(const std::string& traceFilePath)
 TraceSourceHM::TraceSourceHM(const std::string& tracefsPath, const std::string& traceFilePath) :
     tracefsPath_(tracefsPath), traceFilePath_(traceFilePath)
 {
-    fd_ = open(traceFilePath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644 : -rw-r--r--
-    if (fd_ < 0) {
+    traceFileFd_ = open(traceFilePath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644 : -rw-r--r--
+    if (traceFileFd_ < 0) {
         HILOG_ERROR(LOG_CORE, "TraceSourceHM: open %{public}s failed.", traceFilePath.c_str());
     }
 }
 
 TraceSourceHM::~TraceSourceHM()
 {
-    if (fd_ != -1) {
-        close(fd_);
+    if (traceFileFd_ != -1) {
+        close(traceFileFd_);
     }
 }
 
 ITraceFileHdrContent* TraceSourceHM::GetTraceFileHeader()
 {
-    return new TraceFileHdrHM(fd_, tracefsPath_, traceFilePath_);
+    return new TraceFileHdrHM(traceFileFd_, tracefsPath_, traceFilePath_);
 }
 
 ITraceCpuRawContent* TraceSourceHM::GetTraceCpuRaw(const TraceDumpRequest& request)
 {
-    return new TraceCpuRawHM(fd_, tracefsPath_, traceFilePath_, request);
+    return new TraceCpuRawHM(traceFileFd_, tracefsPath_, traceFilePath_, request);
 }
 
 ITraceHeaderPageContent* TraceSourceHM::GetTraceHeaderPage()
 {
-    return new TraceHeaderPageHM(fd_, tracefsPath_, traceFilePath_);
+    return new TraceHeaderPageHM(traceFileFd_, tracefsPath_, traceFilePath_);
 }
 
 ITracePrintkFmtContent* TraceSourceHM::GetTracePrintkFmt()
 {
-    return new TracePrintkFmtHM(fd_, tracefsPath_, traceFilePath_);
+    return new TracePrintkFmtHM(traceFileFd_, tracefsPath_, traceFilePath_);
 }
 
 TraceEventFmtContent* TraceSourceHM::GetTraceEventFmt()
 {
-    return new TraceEventFmtContent(fd_, tracefsPath_, traceFilePath_, true);
+    return new TraceEventFmtContent(traceFileFd_, tracefsPath_, traceFilePath_, true);
 }
 
 TraceCmdLinesContent* TraceSourceHM::GetTraceCmdLines()
 {
-    return new TraceCmdLinesContent(fd_, tracefsPath_, traceFilePath_, true);
+    return new TraceCmdLinesContent(traceFileFd_, tracefsPath_, traceFilePath_, true);
 }
 
 TraceTgidsContent* TraceSourceHM::GetTraceTgids()
 {
-    return new TraceTgidsContent(fd_, tracefsPath_, traceFilePath_, true);
+    return new TraceTgidsContent(traceFileFd_, tracefsPath_, traceFilePath_, true);
 }
 
 std::string TraceSourceHM::GetTraceFilePath()
@@ -171,7 +171,7 @@ std::string TraceSourceHM::GetTraceFilePath()
 
 bool TraceSourceHM::UpdateTraceFile(const std::string& traceFilePath)
 {
-    if (!UpdateFileFd(traceFilePath, fd_)) {
+    if (!UpdateFileFd(traceFilePath, traceFileFd_)) {
         return false;
     }
     traceFilePath_ = traceFilePath;

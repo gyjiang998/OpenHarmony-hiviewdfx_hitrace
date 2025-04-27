@@ -54,7 +54,7 @@ public:
     bool UpdateTraceFile(const std::string& traceFilePath) override;
 
 private:
-    int fd_ = -1;
+    int traceFileFd_ = -1;
     std::string tracefsPath_;
     std::string traceFilePath_;
 };
@@ -76,7 +76,7 @@ public:
     bool UpdateTraceFile(const std::string& traceFilePath) override;
 
 private:
-    int fd_ = -1;
+    int traceFileFd_ = -1;
     std::string tracefsPath_;
     std::string traceFilePath_;
 };

@@ -47,22 +47,58 @@ static int g_writeFileLimit = 0;
 static int g_outputFileSize = 0;
 
 uint8_t g_buffer[BUFFER_SIZE] = { 0 };
+
+static void PreWriteAllTraceEventsFormat(const int fd, const std::string& tracefsPath)
+{
+    auto traceJsonParser = std::make_shared<TraceJsonParser>();
+    if (!traceJsonParser->ParseTraceJson(PARSE_TRACE_FORMAT_INFO)) {
+        HILOG_ERROR(LOG_CORE, "PreWriteAllTraceEventsFormat: Failed to parse trace format infos.");
+        return;
+    }
+    auto allTags = traceJsonParser->GetAllTagInfos();
+    auto traceFormats = traceJsonParser->GetBaseFmtPath();
+    for (auto& tag : allTags) {
+        for (auto& fmt : tag.second.formatPath) {
+            traceFormats.emplace_back(fmt);
+        }
+    }
+    for (auto& traceFmt : traceFormats) {
+        std::string srcPath = tracefsPath + traceFmt;
+        if (access(srcPath.c_str(), R_OK) != -1) {
+            WriteEventFile(srcPath, fd);
+        }
+    }
+}
 }
 
-bool ITraceContent::WriteTraceData(const uint8_t contentType, const std::string& srcPath)
+ITraceContent::ITraceContent(const int fd,
+                             const std::string& tracefsPath,
+                             const std::string& traceFilePath,
+                             const bool ishm) :
+    traceFileFd_(fd), tracefsPath_(tracefsPath), traceFilePath_(traceFilePath), isHm_(ishm)
 {
+    traceSourceFd_ = -1;
+}
+
+ITraceContent::~ITraceContent()
+{
+    if (traceSourceFd_ != -1) {
+        close(traceSourceFd_);
+    }
+}
+
+bool ITraceContent::WriteTraceData(const uint8_t contentType)
+{
+    if (traceSourceFd_ < 0) {
+        HILOG_ERROR(LOG_CORE, "WriteTraceData: trace source fd is illegal.");
+        return false;
+    }
     if (!CheckFileExist()) {
         HILOG_ERROR(LOG_CORE, "WriteTraceData: trace file (%{public}s) not found.", traceFilePath_.c_str());
         return false;
     }
-    int srcFd = open(srcPath.c_str(), O_RDONLY | O_NONBLOCK);
-    if (srcFd < 0) {
-        HILOG_ERROR(LOG_CORE, "WriteTraceData: open %{public}s failed.", srcPath.c_str());
-        return false;
-    }
     TraceFileContentHeader contentHeader;
     if (!DoWriteTraceContentHeader(contentHeader, contentType)) {
-        close(srcFd);
         return false;
     }
     ssize_t writeLen = 0;
@@ -72,7 +108,7 @@ bool ITraceContent::WriteTraceData(const uint8_t contentType, const std::string&
         bool endFlag = false;
         /* Write 1M at a time */
         while (bytes <= (BUFFER_SIZE - static_cast<int>(PAGE_SIZE))) {
-            ssize_t readBytes = TEMP_FAILURE_RETRY(read(srcFd, g_buffer + bytes, PAGE_SIZE));
+            ssize_t readBytes = TEMP_FAILURE_RETRY(read(traceSourceFd_, g_buffer + bytes, PAGE_SIZE));
             if (readBytes <= 0) {
                 endFlag = true;
                 HILOG_DEBUG(LOG_CORE, "WriteTraceData: read raw trace done, size(%{public}zd), err(%{public}s).",
@@ -94,17 +130,16 @@ bool ITraceContent::WriteTraceData(const uint8_t contentType, const std::string&
         }
     }
     UpdateTraceContentHeader(contentHeader, static_cast<uint32_t>(writeLen));
-    close(srcFd);
-    HILOG_INFO(LOG_CORE, "WriteTraceData end, path: %{public}s, byte: %{public}zd. g_writeFileLimit: %{public}d",
-        srcPath.c_str(), writeLen, g_writeFileLimit);
+    HILOG_INFO(LOG_CORE, "WriteTraceData end, type: %{public}d, byte: %{public}zd. g_writeFileLimit: %{public}d",
+        contentType, writeLen, g_writeFileLimit);
     return true;
 }
 
 void ITraceContent::DoWriteTraceData(const int bytes, ssize_t& writeLen)
 {
-    ssize_t writeRet = TEMP_FAILURE_RETRY(write(fd_, g_buffer, bytes));
+    ssize_t writeRet = TEMP_FAILURE_RETRY(write(traceFileFd_, g_buffer, bytes));
     if (writeRet < 0) {
-        HILOG_WARN(LOG_CORE, "DoWriteTraceData: write failed, err(%{public}s)", strerror(errno));
+        HILOG_ERROR(LOG_CORE, "DoWriteTraceData: write failed, err(%{public}s)", strerror(errno));
     } else {
         if (writeRet != static_cast<ssize_t>(bytes)) {
             HILOG_WARN(LOG_CORE, "DoWriteTraceData: not write all done, writeLen(%{public}zd), FullLen(%{public}d)",
@@ -117,7 +152,8 @@ void ITraceContent::DoWriteTraceData(const int bytes, ssize_t& writeLen)
 bool ITraceContent::DoWriteTraceContentHeader(TraceFileContentHeader& contentHeader, const uint8_t contentType)
 {
     contentHeader.type = contentType;
-    ssize_t writeRet = TEMP_FAILURE_RETRY(write(fd_, reinterpret_cast<char *>(&contentHeader), sizeof(contentHeader)));
+    ssize_t writeRet = TEMP_FAILURE_RETRY(write(traceFileFd_, reinterpret_cast<char *>(&contentHeader),
+        sizeof(contentHeader)));
     if (writeRet <= 0) {
         HILOG_ERROR(LOG_CORE, "DoWriteTraceContentHeader: failed to write content header, err(%{public}s)",
             strerror(errno));
@@ -130,10 +166,10 @@ void ITraceContent::UpdateTraceContentHeader(struct TraceFileContentHeader& cont
 {
     contentHeader.length = writeLen;
     uint32_t offset = contentHeader.length + sizeof(contentHeader);
-    off_t pos = lseek(fd_, 0, SEEK_CUR);
-    lseek(fd_, pos - offset, SEEK_SET);
-    write(fd_, reinterpret_cast<char *>(&contentHeader), sizeof(contentHeader));
-    lseek(fd_, pos, SEEK_SET);
+    off_t pos = lseek(traceFileFd_, 0, SEEK_CUR);
+    lseek(traceFileFd_, pos - offset, SEEK_SET);
+    write(traceFileFd_, reinterpret_cast<char *>(&contentHeader), sizeof(contentHeader));
+    lseek(traceFileFd_, pos, SEEK_SET);
     g_outputFileSize += static_cast<int>(offset);
 }
 
@@ -200,7 +236,7 @@ bool TraceFileHdrLinux::WriteTraceContent()
     if (!InitTraceFileHdr(header)) {
         return false;
     }
-    ssize_t writeRet = TEMP_FAILURE_RETRY(write(fd_, reinterpret_cast<char*>(&header), sizeof(header)));
+    ssize_t writeRet = TEMP_FAILURE_RETRY(write(traceFileFd_, reinterpret_cast<char*>(&header), sizeof(header)));
     if (writeRet < 0) {
         HILOG_ERROR(LOG_CORE, "Failed to write trace file header, errno: %{public}s, headerLen: %{public}zu.",
             strerror(errno), sizeof(header));
@@ -216,7 +252,7 @@ bool TraceFileHdrHM::WriteTraceContent()
        return false;
    }
     header.fileType = HM_FILE_RAW_TRACE;
-    ssize_t writeRet = TEMP_FAILURE_RETRY(write(fd_, reinterpret_cast<char*>(&header), sizeof(header)));
+    ssize_t writeRet = TEMP_FAILURE_RETRY(write(traceFileFd_, reinterpret_cast<char*>(&header), sizeof(header)));
     if (writeRet < 0) {
         HILOG_ERROR(LOG_CORE, "Failed to write trace file header, errno: %{public}s, headerLen: %{public}zu.",
             strerror(errno), sizeof(header));
@@ -225,52 +261,65 @@ bool TraceFileHdrHM::WriteTraceContent()
     return true;
 }
 
-bool TraceEventFmtContent::WriteTraceContent()
+TraceEventFmtContent::TraceEventFmtContent(const int fd,
+                                           const std::string& tracefsPath,
+                                           const std::string& traceFilePath,
+                                           const bool ishm) :
+    ITraceContent(fd, tracefsPath, traceFilePath, ishm)
 {
     const std::string savedEventsFormatPath = TRACE_FILE_DEFAULT_DIR + TRACE_SAVED_EVENTS_FORMAT;
+    bool hasPreWrotten = true;
     if (access(savedEventsFormatPath.c_str(), F_OK) != -1) {
-        return WriteTraceData(CONTENT_TYPE_EVENTS_FORMAT, savedEventsFormatPath);
+        traceSourceFd_ = open(savedEventsFormatPath.c_str(), O_RDONLY | O_NONBLOCK);
+    } else {
+        traceSourceFd_ = open(savedEventsFormatPath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644:-rw-r--r--
+        hasPreWrotten = false;
     }
-    // write all trace formats into TRACE_SAVED_EVENTS_FORMAT file.
-    int formatFd = open(savedEventsFormatPath.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0644); // 0644:-rw-r--r--
-    if (formatFd < 0) {
+    if (traceSourceFd_ < 0) {
         HILOG_ERROR(LOG_CORE, "TraceEventFmtContent: open %{public}s failed.", savedEventsFormatPath.c_str());
-        return false;
     }
-    auto traceJsonParser = std::make_shared<TraceJsonParser>();
-    if (!traceJsonParser->ParseTraceJson(PARSE_TRACE_FORMAT_INFO)) {
-        HILOG_ERROR(LOG_CORE, "TraceEventFmtContent: Failed to parse trace format infos.");
-        close(formatFd);
-        return false;
+    if (!hasPreWrotten && traceFileFd_ >= 0) {
+        PreWriteAllTraceEventsFormat(traceSourceFd_, tracefsPath_);
     }
-    auto allTags = traceJsonParser->GetAllTagInfos();
-    auto traceFormats = traceJsonParser->GetBaseFmtPath();
-    for (auto& tag : allTags) {
-        for (auto& fmt : tag.second.formatPath) {
-            traceFormats.emplace_back(fmt);
-        }
+}
+
+bool TraceEventFmtContent::WriteTraceContent()
+{
+    return WriteTraceData(CONTENT_TYPE_EVENTS_FORMAT);
+}
+
+TraceCmdLinesContent::TraceCmdLinesContent(const int fd,
+                                           const std::string& tracefsPath,
+                                           const std::string& traceFilePath,
+                                           const bool ishm) :
+    ITraceContent(fd, tracefsPath, traceFilePath, ishm)
+{
+    const std::string cmdlinesPath = tracefsPath_ + "saved_cmdlines";
+    traceSourceFd_ = open(cmdlinesPath.c_str(), O_RDONLY | O_NONBLOCK);
+    if (traceSourceFd_ < 0) {
+        HILOG_ERROR(LOG_CORE, "TraceCmdLinesContent: open %{public}s failed.", cmdlinesPath.c_str());
     }
-    for (auto& traceFmt : traceFormats) {
-        std::string srcPath = tracefsPath_ + traceFmt;
-        if (access(srcPath.c_str(), R_OK) != -1) {
-            WriteEventFile(srcPath, formatFd);
-        }
-    }
-    close(formatFd);
-    HILOG_INFO(LOG_CORE, "TraceEventFmtContent end. path: %{public}s.", savedEventsFormatPath.c_str());
-    return WriteTraceData(CONTENT_TYPE_EVENTS_FORMAT, savedEventsFormatPath);
 }
 
 bool TraceCmdLinesContent::WriteTraceContent()
 {
-    std::string cmdlinesPath = tracefsPath_ + "saved_cmdlines";
-    return WriteTraceData(CONTENT_TYPE_CMDLINES, cmdlinesPath);
+    return WriteTraceData(CONTENT_TYPE_CMDLINES);
+}
+
+TraceTgidsContent::TraceTgidsContent(const int fd, const std::string& tracefsPath, const std::string& traceFilePath,
+                                     const bool ishm) :
+    ITraceContent(fd, tracefsPath, traceFilePath, ishm)
+{
+    const std::string tgidsPath = tracefsPath_ + "saved_tgids";
+    traceSourceFd_ = open(tgidsPath.c_str(), O_RDONLY | O_NONBLOCK);
+    if (traceSourceFd_ < 0) {
+        HILOG_ERROR(LOG_CORE, "TraceTgidsContent: open %{public}s failed.", tgidsPath.c_str());
+    }
 }
 
 bool TraceTgidsContent::WriteTraceContent()
 {
-    std::string tgidsPath = tracefsPath_ + "saved_tgids";
-    return WriteTraceData(CONTENT_TYPE_TGIDS, tgidsPath);
+    return WriteTraceData(CONTENT_TYPE_TGIDS);
 }
 
 bool ITraceCpuRawContent::WriteTracePipeRawData(const std::string& srcPath, const int cpuIdx)
@@ -279,14 +328,13 @@ bool ITraceCpuRawContent::WriteTracePipeRawData(const std::string& srcPath, cons
         HILOG_ERROR(LOG_CORE, "WriteTracePipeRawData: trace file (%{public}s) not found.", traceFilePath_.c_str());
         return false;
     }
-    int srcFd = open(srcPath.c_str(), O_RDONLY | O_NONBLOCK);
-    if (srcFd < 0) {
+    traceSourceFd_ = open(srcPath.c_str(), O_RDONLY | O_NONBLOCK);
+    if (traceSourceFd_ < 0) {
         HILOG_ERROR(LOG_CORE, "WriteTracePipeRawData: open %{public}s failed.", srcPath.c_str());
         return false;
     }
     struct TraceFileContentHeader rawtraceHdr;
     if (!DoWriteTraceContentHeader(rawtraceHdr, CONTENT_TYPE_CPU_RAW + cpuIdx)) {
-        close(srcFd);
         return false;
     }
     ssize_t writeLen = 0;
@@ -295,7 +343,7 @@ bool ITraceCpuRawContent::WriteTracePipeRawData(const std::string& srcPath, cons
     while (true) {
         int bytes = 0;
         bool endFlag = false;
-        ReadTracePipeRawLoop(srcFd, bytes, endFlag, pageChkFailedTime, printFirstPageTime);
+        ReadTracePipeRawLoop(traceSourceFd_, bytes, endFlag, pageChkFailedTime, printFirstPageTime);
         DoWriteTraceData(bytes, writeLen);
         if (IsWriteFileOverflow(g_outputFileSize, writeLen,
             request_.fileSize != 0 ? request_.fileSize * KB_PER_MB : DEFAULT_FILE_SIZE * KB_PER_MB)) {
@@ -306,7 +354,6 @@ bool ITraceCpuRawContent::WriteTracePipeRawData(const std::string& srcPath, cons
         }
     }
     UpdateTraceContentHeader(rawtraceHdr, static_cast<uint32_t>(writeLen));
-    close(srcFd);
     if (writeLen > 0) {
         dumpStatus_ = TraceErrorCode::SUCCESS;
     } else if (dumpStatus_ == TraceErrorCode::UNSET) {
@@ -422,10 +469,20 @@ bool TraceCpuRawHM::WriteTraceContent()
     return true;
 }
 
+TraceHeaderPageLinux::TraceHeaderPageLinux(const int fd,
+                                           const std::string& tracefsPath, const std::string& traceFilePath) :
+    ITraceHeaderPageContent(fd, tracefsPath, traceFilePath, false)
+{
+    const std::string headerPagePath = tracefsPath_ + "events/header_page";
+    traceSourceFd_ = open(headerPagePath.c_str(), O_RDONLY | O_NONBLOCK);
+    if (traceSourceFd_ < 0) {
+        HILOG_ERROR(LOG_CORE, "TraceHeaderPageLinux: open %{public}s failed.", headerPagePath.c_str());
+    }
+}
+
 bool TraceHeaderPageLinux::WriteTraceContent()
 {
-    std::string headerPagePath = tracefsPath_ + "events/header_page";
-    return WriteTraceData(CONTENT_TYPE_HEADER_PAGE, headerPagePath);
+    return WriteTraceData(CONTENT_TYPE_HEADER_PAGE);
 }
 
 bool TraceHeaderPageHM::WriteTraceContent()
@@ -433,10 +490,20 @@ bool TraceHeaderPageHM::WriteTraceContent()
     return true;
 }
 
+TracePrintkFmtLinux::TracePrintkFmtLinux(const int fd,
+                                         const std::string& tracefsPath, const std::string& traceFilePath) :
+    ITracePrintkFmtContent(fd, tracefsPath, traceFilePath, false)
+{
+    const std::string printkFormatPath = tracefsPath_ + "printk_formats";
+    traceSourceFd_ = open(printkFormatPath.c_str(), O_RDONLY | O_NONBLOCK);
+    if (traceSourceFd_ < 0) {
+        HILOG_ERROR(LOG_CORE, "TracePrintkFmtLinux: open %{public}s failed.", printkFormatPath.c_str());
+    }
+}
+
 bool TracePrintkFmtLinux::WriteTraceContent()
 {
-    std::string printkFormatPath = tracefsPath_ + "printk_formats";
-    return WriteTraceData(CONTENT_TYPE_PRINTK_FORMATS, printkFormatPath);
+    return WriteTraceData(CONTENT_TYPE_PRINTK_FORMATS);
 }
 
 bool TracePrintkFmtHM::WriteTraceContent()

@@ -62,10 +62,10 @@ struct PageHeader {
 
 class ITraceContent {
 public:
-    ITraceContent(const int fd, const std::string& tracefsPath, const std::string& traceFilePath, const bool ishm) :
-        fd_(fd), tracefsPath_(tracefsPath), traceFilePath_(traceFilePath), isHm_(ishm) {}
+    ITraceContent(const int fd, const std::string& tracefsPath, const std::string& traceFilePath, const bool ishm);
+    ~ITraceContent();
     virtual bool WriteTraceContent() = 0;
-    bool WriteTraceData(const uint8_t contentType, const std::string& srcPath);
+    bool WriteTraceData(const uint8_t contentType);
     void DoWriteTraceData(const int bytes, ssize_t& writeLen);
     bool DoWriteTraceContentHeader(TraceFileContentHeader& contentHeader, const uint8_t contentType);
     void UpdateTraceContentHeader(TraceFileContentHeader& contentHeader, const uint32_t writeLen);
@@ -75,7 +75,8 @@ public:
     static void ResetCurrentFileSize();
 
 protected:
-    int fd_;
+    int traceFileFd_;
+    int traceSourceFd_;
     std::string tracefsPath_;
     std::string traceFilePath_;
     bool isHm_;
@@ -107,24 +108,21 @@ public:
 class TraceEventFmtContent : public ITraceContent {
 public:
     TraceEventFmtContent(const int fd, const std::string& tracefsPath, const std::string& traceFilePath,
-        const bool ishm) :
-        ITraceContent(fd, tracefsPath, traceFilePath, ishm) {}
+        const bool ishm);
     bool WriteTraceContent() override;
 };
 
 class TraceCmdLinesContent : public ITraceContent {
 public:
     TraceCmdLinesContent(const int fd, const std::string& tracefsPath, const std::string& traceFilePath,
-        const bool ishm) :
-        ITraceContent(fd, tracefsPath, traceFilePath, ishm) {}
+        const bool ishm);
     bool WriteTraceContent() override;
 };
 
 class TraceTgidsContent : public ITraceContent {
 public:
     TraceTgidsContent(const int fd, const std::string& tracefsPath, const std::string& traceFilePath,
-        const bool ishm) :
-        ITraceContent(fd, tracefsPath, traceFilePath, ishm) {}
+        const bool ishm);
     bool WriteTraceContent() override;
 };
 
@@ -178,8 +176,7 @@ public:
 
 class TraceHeaderPageLinux : public ITraceHeaderPageContent {
 public:
-    TraceHeaderPageLinux(const int fd, const std::string& tracefsPath, const std::string& traceFilePath) :
-        ITraceHeaderPageContent(fd, tracefsPath, traceFilePath, false) {}
+    TraceHeaderPageLinux(const int fd, const std::string& tracefsPath, const std::string& traceFilePath);
     bool WriteTraceContent() override;
 };
 
@@ -200,8 +197,7 @@ public:
 
 class TracePrintkFmtLinux : public ITracePrintkFmtContent {
 public:
-    TracePrintkFmtLinux(const int fd, const std::string& tracefsPath, const std::string& traceFilePath) :
-        ITracePrintkFmtContent(fd, tracefsPath, traceFilePath, false) {}
+    TracePrintkFmtLinux(const int fd, const std::string& tracefsPath, const std::string& traceFilePath);
     bool WriteTraceContent() override;
 };
 
