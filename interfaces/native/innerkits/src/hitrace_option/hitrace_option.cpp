@@ -38,7 +38,7 @@ const std::string SET_EVENT_PID = "/sys/kernel/tracing/set_event_pid";
 const std::string DEBUG_SET_EVENT_PID = "/sys/kernel/debug/tracing/set_event_pid";
 
 
-bool WriteStrToFileInner(const std::string& filename, const std::string& str)
+bool WriteStrToFile(const std::string& filename, const std::string& str)
 {
     std::ofstream out;
     out.open(filename, std::ios::out);
@@ -57,7 +57,7 @@ bool WriteStrToFileInner(const std::string& filename, const std::string& str)
     return true;
 }
 
-std::string ReadFileInner(const std::string& filename)
+std::string ReadFile(const std::string& filename)
 {
     std::ifstream fileIn(filename.c_str());
     if (!fileIn.is_open()) {
@@ -76,35 +76,35 @@ int32_t SetTelemetryAppName(const std::string& app)
         return 1;
     } else {
         HILOG_INFO(LOG_CORE, "SetTelemetryAppName2 %{public}s fail", app.c_str());
-        return 0;
+        return -1;
     }
 }
 
 int32_t AddTelemetryPid(const pid_t pid)
 {
     std::string pidStr = std::to_string(pid);
-    if (WriteStrToFileInner(DEBUG_SET_EVENT_PID, pidStr)) {
+    if (WriteStrToFile(DEBUG_SET_EVENT_PID, pidStr)) {
         HILOG_INFO(LOG_CORE, "AddTelemetryPid1 %{public}s success", pidStr.c_str());
         return 1;
     }
 
-    if (WriteStrToFileInner(SET_EVENT_PID, pidStr)) {
+    if (WriteStrToFile(SET_EVENT_PID, pidStr)) {
         HILOG_INFO(LOG_CORE, "AddTelemetryPid2 %{public}s success", pidStr.c_str());
         return 1;
     }
 
     HILOG_INFO(LOG_CORE, "AddTelemetryPid3 %{public}s fail", pidStr.c_str());
-    return 0;
+    return -2;
 }
 
 int32_t ClearTelemetryPid()
 {
-    if (WriteStrToFileInner(DEBUG_SET_EVENT_PID, "")) {
+    if (WriteStrToFile(DEBUG_SET_EVENT_PID, "")) {
         HILOG_INFO(LOG_CORE, "ClearTelemetryPid1 success");
         return 1;
     }
 
-    if (WriteStrToFileInner(SET_EVENT_PID, "")) {
+    if (WriteStrToFile(SET_EVENT_PID, "")) {
         HILOG_INFO(LOG_CORE, "ClearTelemetryPid2 success");
         return 1;
     }
@@ -121,7 +121,7 @@ int32_t FilterAppTrace(const std::string& app, pid_t pid)
         return AddTelemetryPid(pid);
     }
     else {
-        return 1;
+        return 0;
     }
 }
 
