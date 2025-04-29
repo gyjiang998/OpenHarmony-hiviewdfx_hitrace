@@ -572,6 +572,7 @@ static void DumpCompressedTrace(int traceFd, int outFd)
     std::unique_ptr<uint8_t[]>  out = std::make_unique<uint8_t[]>(CHUNK_SIZE);
     if (!in || !out) {
         ConsoleLog("error: couldn't allocate buffers.");
+        deflateEnd(&zs);
         return;
     }
     zs.next_out = reinterpret_cast<Bytef*>(out.get());
@@ -897,6 +898,7 @@ static bool HandleRecordingLongFinishRecord()
     auto recOffRet = g_traceCollector->RecordingOff();
     if (recOffRet.retCode != OHOS::HiviewDFX::UCollect::UcError::SUCCESS) {
         ConsoleLog("error: RecordingOff failed, errorCode(" + std::to_string(recOffRet.retCode) +")");
+        g_traceCollector->Close();
         return false;
     }
     ConsoleLog("capture done, output files:");
