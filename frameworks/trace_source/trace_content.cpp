@@ -426,7 +426,7 @@ bool ITraceCpuRawContent::IsWriteFileOverflow(const int outputFileSize, const ss
                                               const int fileSizeThreshold)
 {
     // attention: we only check file size threshold in CMD/CACHE mode if need.
-    if ((request_.mode != TraceMode::RECORD && request_.mode != TraceMode::CACHE) || !request_.limitFileSz) {
+    if ((request_.type != TRACE_RECORDING && request_.type != TRACE_CACHE) || !request_.limitFileSz) {
         return false;
     }
     if (outputFileSize + writeLen + static_cast<int>(sizeof(TraceFileContentHeader)) >= fileSizeThreshold) {

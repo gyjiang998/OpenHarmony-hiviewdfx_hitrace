@@ -30,6 +30,12 @@ enum TraceMode : uint8_t {
     CACHE = 1 << 2,
 };
 
+enum TRACE_TYPE : uint8_t {
+    TRACE_SNAPSHOT = 0,
+    TRACE_RECORDING = 1,
+    TRACE_CACHE = 2,
+};
+
 enum TraceErrorCode : uint8_t {
     SUCCESS = 0,
     TRACE_NOT_SUPPORTED = 1,
@@ -43,11 +49,12 @@ enum TraceErrorCode : uint8_t {
     INVALID_MAX_DURATION = 9,
     EPOLL_WAIT_ERROR = 10,
     PIPE_CREATE_ERROR = 11,
+    ASYNC_DUMP = 12,
     UNSET = 255,
 };
 
 struct TraceDumpRequest {
-    TraceMode mode;
+    TRACE_TYPE type;
     int fileSize;
     bool limitFileSz;
     uint64_t traceStartTime;

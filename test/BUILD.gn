@@ -25,6 +25,7 @@ group("hitrace_unittest") {
   deps = [
     "unittest:HitraceCTest",
     "unittest:HitraceCppTest",
+    "unittest:HitraceDumpExecutorTest",
     "unittest:HitraceDumpTest",
     "unittest:HitraceEventTest",
     "unittest:HitraceMeterFfiTest",
