@@ -69,14 +69,14 @@ public:
     void DoWriteTraceData(const int bytes, ssize_t& writeLen);
     bool DoWriteTraceContentHeader(TraceFileContentHeader& contentHeader, const uint8_t contentType);
     void UpdateTraceContentHeader(TraceFileContentHeader& contentHeader, const uint32_t writeLen);
-    bool CheckFileExist();
-    bool CheckPage(uint8_t *page);
+    bool IsFileExist();
+    bool CheckPage(uint8_t* page);
     static int GetCurrentFileSize();
     static void ResetCurrentFileSize();
 
 protected:
-    int traceFileFd_;
-    int traceSourceFd_;
+    int traceFileFd_ = -1;
+    int traceSourceFd_ = -1;
     std::string tracefsPath_;
     std::string traceFilePath_;
     bool isHm_;
@@ -139,13 +139,13 @@ public:
     int IsCurrentTracePageValid(const uint64_t pageTraceTime);
     bool IsWriteFileOverflow(const int outputFileSize, const ssize_t writeLen, const int fileSizeThreshold);
 
-    uint8_t GetDumpStatus() { return dumpStatus_; }
+    TraceErrorCode GetDumpStatus() { return dumpStatus_; }
     uint64_t GetFirstPageTimeStamp() { return firstPageTimeStamp_; }
     uint64_t GetLastPageTimeStamp() { return lastPageTimeStamp_; }
 
 protected:
     TraceDumpRequest request_;
-    uint8_t dumpStatus_ = TraceErrorCode::UNSET;
+    TraceErrorCode dumpStatus_ = TraceErrorCode::UNSET;
     uint64_t firstPageTimeStamp_ = std::numeric_limits<uint64_t>::max();
     uint64_t lastPageTimeStamp_ = 0;
 };

@@ -59,9 +59,9 @@ const std::string TRACE_SNAPSHOT_PREFIX = "trace_";
 const std::string TRACE_RECORDING_PREFIX = "record_trace_";
 const std::string TRACE_CACHE_PREFIX = "cache_trace_";
 std::map<TRACE_TYPE, std::string> tracePrefixMap = {
-    {TRACE_SNAPSHOT, TRACE_SNAPSHOT_PREFIX},
-    {TRACE_RECORDING, TRACE_RECORDING_PREFIX},
-    {TRACE_CACHE, TRACE_CACHE_PREFIX},
+    {TRACE_TYPE::TRACE_SNAPSHOT, TRACE_SNAPSHOT_PREFIX},
+    {TRACE_TYPE::TRACE_RECORDING, TRACE_RECORDING_PREFIX},
+    {TRACE_TYPE::TRACE_CACHE, TRACE_CACHE_PREFIX},
 };
 
 void GetTraceFilesInDir(std::vector<FileWithTime>& fileList, TRACE_TYPE traceType)
@@ -220,7 +220,7 @@ void DelOldRecordTraceFile(const int& fileLimit)
     HILOG_INFO(LOG_CORE, "DelOldRecordTraceFile: activate aging mechanism with file limit %{public}zu", traceFileLimit);
 
     std::vector<FileWithTime> fileList;
-    GetTraceFilesInDir(fileList, TRACE_RECORDING);
+    GetTraceFilesInDir(fileList, TRACE_TYPE::TRACE_RECORDING);
 
     if (fileList.size() <= traceFileLimit) {
         HILOG_INFO(LOG_CORE, "DelOldRecordTraceFile: no record trace file need be deleted.");

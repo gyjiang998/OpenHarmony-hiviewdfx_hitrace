@@ -68,7 +68,7 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest001, TestSize.Level2)
     ASSERT_EQ(OpenTrace(appArgs), TraceErrorCode::SUCCESS);
     TraceDumpExecutor& traceDumpExecutor = TraceDumpExecutor::GetInstance();
     TraceDumpParam param = {
-        TRACE_RECORDING,
+        TRACE_TYPE::TRACE_RECORDING,
         TEST_TRACE_TEMP_FILE,
         0,
         0,
@@ -96,7 +96,7 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest002, TestSize.Level2)
     ASSERT_EQ(OpenTrace(appArgs), TraceErrorCode::SUCCESS);
     TraceDumpExecutor& traceDumpExecutor = TraceDumpExecutor::GetInstance();
     TraceDumpParam param = {
-        TRACE_SNAPSHOT,
+        TRACE_TYPE::TRACE_SNAPSHOT,
         "",
         0,
         0,
@@ -119,7 +119,7 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest003, TestSize.Level2)
     ASSERT_EQ(OpenTrace(appArgs), TraceErrorCode::SUCCESS);
     TraceDumpExecutor& traceDumpExecutor = TraceDumpExecutor::GetInstance();
     TraceDumpParam param = {
-        TRACE_SNAPSHOT,
+        TRACE_TYPE::TRACE_SNAPSHOT,
         "",
         0,
         0,
@@ -132,7 +132,7 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest003, TestSize.Level2)
                   << std::boolalpha << success << std::endl;
     }, 8); // 8 : 8 seconds timeout
     GTEST_LOG_(INFO) << "code : " << static_cast<int>(ret.code) << ", tracefile: " << ret.outputFile;
-    ASSERT_EQ(ret.code, SUCCESS);
+    ASSERT_EQ(ret.code, TraceErrorCode::SUCCESS);
     ASSERT_GT(GetFileSize(ret.outputFile), 0);
     ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
 }
@@ -149,7 +149,7 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest004, TestSize.Level2)
     ASSERT_EQ(OpenTrace(appArgs), TraceErrorCode::SUCCESS);
     TraceDumpExecutor& traceDumpExecutor = TraceDumpExecutor::GetInstance();
     TraceDumpParam param = {
-        TRACE_SNAPSHOT,
+        TRACE_TYPE::TRACE_SNAPSHOT,
         "",
         0,
         0,
@@ -163,7 +163,7 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest004, TestSize.Level2)
         EXPECT_TRUE(success) << "DumpTraceAsync return false.";
     }, 2); // 2 : 2 seconds timeout
     GTEST_LOG_(INFO) << "code : " << static_cast<int>(ret.code) << ", tracefile: " << ret.outputFile;
-    ASSERT_EQ(ret.code, ASYNC_DUMP);
+    ASSERT_EQ(ret.code, TraceErrorCode::ASYNC_DUMP);
     std::this_thread::sleep_for(std::chrono::seconds(3)); // 3 : wait 3 seconds to check trace file size.
     ASSERT_GT(GetFileSize(ret.outputFile), 0);
     ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);

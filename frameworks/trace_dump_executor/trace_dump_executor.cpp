@@ -35,13 +35,15 @@ namespace Hitrace {
 #define LOG_TAG "HitraceDumpExecutor"
 #endif
 namespace {
-const int BYTE_PER_KB = 1024;
-const int DEFAULT_FILE_SIZE = 100 * 1024;
+constexpr int BYTE_PER_KB = 1024;
+constexpr int DEFAULT_FILE_SIZE = 100 * 1024;
 constexpr uint64_t S_TO_NS = 1000000000;
 
 static bool g_isRootVer = IsRootVersion();
-static std::atomic<bool> g_dumpFlag(false);
-static std::atomic<bool> g_dumpEnd(true);
+
+// use for control status of trace dump loop.
+static std::atomic<bool> g_isDumpRunning(false);
+static std::atomic<bool> g_isDumpEnded(true);
 
 static uint64_t GetCurBootTime()
 {
@@ -79,7 +81,7 @@ bool LoopTraceDumpStrategy::Execute(std::shared_ptr<ITraceSource> traceSource, c
     traceSource->GetTraceEventFmt()->WriteTraceContent();
 
     // 循环写入核心数据
-    while (g_dumpFlag.load()) {
+    while (g_isDumpRunning.load()) {
         sleep(1);
         auto updatedRequest = request;
         updatedRequest.traceEndTime = GetCurBootTime();
@@ -100,18 +102,18 @@ bool LoopTraceDumpStrategy::Execute(std::shared_ptr<ITraceSource> traceSource, c
 
 bool TraceDumpExecutor::StartDumpTraceLoop(const TraceDumpParam& param)
 {
-    if (!g_dumpEnd.load()) {
+    if (!g_isDumpEnded.load()) {
         HILOG_WARN(LOG_CORE, "Trace dump loop is already running");
         return false; // Already stopped
     }
 
-    g_dumpEnd.store(false);
-    g_dumpFlag.store(true);
+    g_isDumpEnded.store(false);
+    g_isDumpRunning.store(true);
     {
         std::lock_guard<std::mutex> lck(traceFileMutex_);
         traceFiles_.clear();
     }
-    if (param.type == TRACE_RECORDING && !g_isRootVer) {
+    if (param.type == TRACE_TYPE::TRACE_RECORDING && !g_isRootVer) {
         DelOldRecordTraceFile(param.fileLimit);
     }
 
@@ -121,12 +123,12 @@ bool TraceDumpExecutor::StartDumpTraceLoop(const TraceDumpParam& param)
             std::lock_guard<std::mutex> lck(traceFileMutex_);
             traceFiles_.push_back(traceFile);
         }
-        g_dumpEnd.store(true);
-        g_dumpFlag.store(false);
+        g_isDumpEnded.store(true);
+        g_isDumpRunning.store(false);
         return true;
     }
 
-    while (g_dumpFlag.load()) {
+    while (g_isDumpRunning.load()) {
         if (!g_isRootVer) {
             std::lock_guard<std::mutex> lck(traceFileMutex_);
             ClearOldTraceFile(traceFiles_, param.fileLimit);
@@ -139,17 +141,17 @@ bool TraceDumpExecutor::StartDumpTraceLoop(const TraceDumpParam& param)
             break;
         }
     }
-    g_dumpEnd.store(true);
-    g_dumpFlag.store(false);
+    g_isDumpEnded.store(true);
+    g_isDumpRunning.store(false);
     return true;
 }
 
 std::vector<std::string> TraceDumpExecutor::StopDumpTraceLoop()
 {
-    g_dumpFlag.store(false);
-    while (!g_dumpEnd.load()) {
+    g_isDumpRunning.store(false);
+    while (!g_isDumpEnded.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100)); // 100 : 100ms
-        g_dumpFlag.store(false);
+        g_isDumpRunning.store(false);
     }
 
     std::lock_guard<std::mutex> lck(traceFileMutex_);
@@ -192,10 +194,10 @@ TraceDumpRet TraceDumpExecutor::DumpTraceAsync(const TraceDumpParam& param, std:
             [&context] { return context->completed; })) {
             context->timed_out = true;
             worker.detach();
-            return {ASYNC_DUMP, traceFile};
+            return {TraceErrorCode::ASYNC_DUMP, traceFile};
         } else {
             worker.join();
-            return {SUCCESS, traceFile};
+            return {TraceErrorCode::SUCCESS, traceFile};
         }
     }
 }

@@ -93,7 +93,7 @@ bool ITraceContent::WriteTraceData(const uint8_t contentType)
         HILOG_ERROR(LOG_CORE, "WriteTraceData: trace source fd is illegal.");
         return false;
     }
-    if (!CheckFileExist()) {
+    if (!IsFileExist()) {
         HILOG_ERROR(LOG_CORE, "WriteTraceData: trace file (%{public}s) not found.", traceFilePath_.c_str());
         return false;
     }
@@ -173,14 +173,14 @@ void ITraceContent::UpdateTraceContentHeader(struct TraceFileContentHeader& cont
     g_outputFileSize += static_cast<int>(offset);
 }
 
-bool ITraceContent::CheckFileExist()
+bool ITraceContent::IsFileExist()
 {
     // 每10次数据段写入，检查一次文件是否存在
     g_writeFileLimit++;
     if (g_writeFileLimit > JUDGE_FILE_EXIST) {
         g_writeFileLimit = 0;
         if (access(traceFilePath_.c_str(), F_OK) != 0) {
-            HILOG_WARN(LOG_CORE, "CheckFileExist access file:%{public}s failed, errno: %{public}d.",
+            HILOG_WARN(LOG_CORE, "IsFileExist access file:%{public}s failed, errno: %{public}d.",
                 traceFilePath_.c_str(), errno);
             return false;
         }
@@ -188,7 +188,7 @@ bool ITraceContent::CheckFileExist()
     return true;
 }
 
-bool ITraceContent::CheckPage(uint8_t *page)
+bool ITraceContent::CheckPage(uint8_t* page)
 {
     if (isHm_) {
         return true;
@@ -324,7 +324,7 @@ bool TraceTgidsContent::WriteTraceContent()
 
 bool ITraceCpuRawContent::WriteTracePipeRawData(const std::string& srcPath, const int cpuIdx)
 {
-    if (!CheckFileExist()) {
+    if (!IsFileExist()) {
         HILOG_ERROR(LOG_CORE, "WriteTracePipeRawData: trace file (%{public}s) not found.", traceFilePath_.c_str());
         return false;
     }
@@ -426,7 +426,8 @@ bool ITraceCpuRawContent::IsWriteFileOverflow(const int outputFileSize, const ss
                                               const int fileSizeThreshold)
 {
     // attention: we only check file size threshold in CMD/CACHE mode if need.
-    if ((request_.type != TRACE_RECORDING && request_.type != TRACE_CACHE) || !request_.limitFileSz) {
+    if ((request_.type != TRACE_TYPE::TRACE_RECORDING && request_.type != TRACE_TYPE::TRACE_CACHE) ||
+        !request_.limitFileSz) {
         return false;
     }
     if (outputFileSize + writeLen + static_cast<int>(sizeof(TraceFileContentHeader)) >= fileSizeThreshold) {
@@ -449,8 +450,8 @@ bool TraceCpuRawLinux::WriteTraceContent()
             return false;
         }
     }
-    if (dumpStatus_) {
-        HILOG_ERROR(LOG_CORE, "TraceCpuRawLinux WriteTraceContent failed, dump status: %{public}d.", dumpStatus_);
+    if (dumpStatus_ != TraceErrorCode::SUCCESS) {
+        HILOG_ERROR(LOG_CORE, "TraceCpuRawLinux WriteTraceContent failed, dump status: %{public}hhu.", dumpStatus_);
         return false;
     }
     return true;
@@ -462,8 +463,8 @@ bool TraceCpuRawHM::WriteTraceContent()
     if (!WriteTracePipeRawData(srcPath, 0)) { // 0 : hongmeng kernel only has one cpu trace raw pipe
         return false;
     }
-    if (dumpStatus_) {
-        HILOG_ERROR(LOG_CORE, "TraceCpuRawHM WriteTraceContent failed, dump status: %{public}d.", dumpStatus_);
+    if (dumpStatus_ != TraceErrorCode::SUCCESS) {
+        HILOG_ERROR(LOG_CORE, "TraceCpuRawHM WriteTraceContent failed, dump status: %{public}hhu.", dumpStatus_);
         return false;
     }
     return true;

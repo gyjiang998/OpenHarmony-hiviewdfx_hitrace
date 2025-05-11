@@ -21,7 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "trace_file_utils.h"
 #include "trace_source.h"
 
 namespace OHOS {
@@ -35,8 +34,8 @@ struct TraceDumpParam {
 };
 
 struct TraceDumpRet {
-    TraceErrorCode code;
-    std::string outputFile;
+    TraceErrorCode code = TraceErrorCode::UNSET;
+    std::string outputFile = "";
 };
 
 struct AsyncTraceDumpContext {
@@ -66,12 +65,13 @@ public:
 class TraceDumpExecutor final {
 public:
     TraceDumpExecutor() = default;
-    TraceDumpExecutor(const TraceDumpExecutor&) = delete;
-    TraceDumpExecutor(TraceDumpExecutor&&) = delete;
     ~TraceDumpExecutor() = default;
 
-    TraceDumpExecutor& operator=(const TraceDumpExecutor&) = delete;
-    TraceDumpExecutor& operator=(TraceDumpExecutor&&) = delete;
+    static TraceDumpExecutor& GetInstance()
+    {
+        static TraceDumpExecutor instance;
+        return instance;
+    }
 
     // attention: StartDumpTraceLoop and StopDumpTraceLoop should be called in different threads.
     bool StartDumpTraceLoop(const TraceDumpParam& param);
@@ -81,11 +81,10 @@ public:
     TraceDumpRet DumpTraceAsync(const TraceDumpParam& param, std::function<void(bool)> callback,
         const int timeout = 5); // 5 : 5 seconds
 
-    static TraceDumpExecutor& GetInstance()
-    {
-        static TraceDumpExecutor instance;
-        return instance;
-    }
+    TraceDumpExecutor(const TraceDumpExecutor&) = delete;
+    TraceDumpExecutor(TraceDumpExecutor&&) = delete;
+    TraceDumpExecutor& operator=(const TraceDumpExecutor&) = delete;
+    TraceDumpExecutor& operator=(TraceDumpExecutor&&) = delete;
 
 private:
     void SetTraceDumpStrategy(std::unique_ptr<ITraceDumpStrategy> strategy);
@@ -93,7 +92,6 @@ private:
     bool DoDumpTraceLoop(const TraceDumpParam& param, const std::string& traceFile, bool isLimited);
     bool DumpTraceInner(const TraceDumpParam& param, const std::string& traceFile);
 
-private:
     std::vector<std::string> traceFiles_;
     std::mutex traceFileMutex_;
     std::unique_ptr<ITraceDumpStrategy> dumpStrategy_;

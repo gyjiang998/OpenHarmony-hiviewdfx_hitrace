@@ -1124,7 +1124,7 @@ void ProcessRecordTask()
     if (g_currentTraceParams.fileSize == 0 && IsRootVersion()) {
         g_needLimitFileSize = false;
         std::string outputFileName = g_currentTraceParams.outputFile.empty() ?
-                                     GenerateTraceFileName(TRACE_RECORDING) : g_currentTraceParams.outputFile;
+            GenerateTraceFileName(TRACE_RECORDING) : g_currentTraceParams.outputFile;
         if (RecordTraceLoop(outputFileName, g_needLimitFileSize)) {
             std::lock_guard<std::mutex> lock(g_recordingOutputMutex);
             g_recordingOutput.push_back(outputFileName);
@@ -1332,7 +1332,7 @@ TraceErrorCode ProcessDump(TraceRetInfo& traceRetInfo)
         close(pipefd[0]);
         return TraceErrorCode::EPOLL_WAIT_ERROR;
     }
-    
+
     close(pipefd[0]);
     return HandleDumpResult(traceRetInfo, reOutPath);
 }

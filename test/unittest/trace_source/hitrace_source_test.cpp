@@ -265,7 +265,7 @@ HWTEST_F(HitraceSourceTest, TraceSourceTest013, TestSize.Level2)
     }
     ASSERT_TRUE(traceSource != nullptr);
     TraceDumpRequest request = {
-        TRACE_RECORDING,
+        TRACE_TYPE::TRACE_RECORDING,
         1024000, // 102400 : set 100MB /sys/kernel/tracing/buffer_size_kb.
         false,
         0,
@@ -305,7 +305,7 @@ HWTEST_F(HitraceSourceTest, TraceSourceTest014, TestSize.Level2)
     ASSERT_TRUE(traceEventFmts != nullptr);
     ASSERT_TRUE(traceEventFmts->WriteTraceContent());
     TraceDumpRequest request = {
-        TRACE_RECORDING,
+        TRACE_TYPE::TRACE_RECORDING,
         1024000,
         false,
         0,
