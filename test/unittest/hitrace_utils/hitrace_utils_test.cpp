@@ -418,6 +418,13 @@ HWTEST_F(HitraceUtilsTest, StringToDoubleErrorTest, TestSize.Level2)
     traceParamsStr = "abc";
     EXPECT_FALSE(OHOS::HiviewDFX::Hitrace::StringToDouble(traceParamsStr, paramsDouble));
 }
+
+HWTEST_F(HitraceUtilsTest, GetRemainingSpace_001, TestSize.Level2)
+{
+    uint64_t remainingSpace = GetRemainingSpace("/");
+    EXPECT_NE(remainingSpace, 0);
+    EXPECT_NE(remainingSpace, UINT64_MAX);
+}
 } // namespace
 } // namespace Hitrace
 } // namespace HiviewDFX

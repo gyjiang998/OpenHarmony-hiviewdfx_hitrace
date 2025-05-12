@@ -103,6 +103,7 @@ const int SNAPSHOT_FILE_MAX_COUNT = 20;
 #endif
 
 constexpr int DEFAULT_FULL_TRACE_LENGTH = 30;
+constexpr uint64_t SNAPSHOT_MIN_REMAINING_SPACE = 300 * 1024 *1024;     // 300M
 
 const char* const KERNEL_VERSION = "KERNEL_VERSION: ";
 
@@ -1336,6 +1337,11 @@ TraceErrorCode ProcessDump(TraceRetInfo& traceRetInfo)
     if (pipe(pipefd) == -1) {
         HILOG_ERROR(LOG_CORE, "pipe creation error.");
         return TraceErrorCode::PIPE_CREATE_ERROR;
+    }
+
+    if (GetRemainingSpace("/data") <= SNAPSHOT_MIN_REMAINING_SPACE) {
+        HILOG_ERROR(LOG_CORE, "ProcessDump: remaining space not enough");
+        return TraceErrorCode::FILE_ERROR;
     }
 
     std::string outputFileName = GenerateTraceFileName(TRACE_SNAPSHOT);
