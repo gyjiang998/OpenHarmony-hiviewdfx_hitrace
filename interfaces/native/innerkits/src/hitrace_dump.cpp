@@ -308,9 +308,9 @@ bool WriteStrToFile(const std::string& filename, const std::string& str)
     return WriteStrToFileInner(g_traceRootPath + filename, str);
 }
 
-void SetTraceNodeStatus(const std::string &path, bool enabled)
+bool SetTraceNodeStatus(const std::string &path, bool enabled)
 {
-    WriteStrToFile(path, enabled ? "1" : "0");
+    return WriteStrToFile(path, enabled ? "1" : "0");
 }
 
 void TruncateFile()
@@ -1990,6 +1990,24 @@ std::vector<std::pair<std::string, int>> GetTraceFilesTable()
 void SetTraceFilesTable(const std::vector<std::pair<std::string, int>>& traceFilesTable)
 {
     g_traceFilesTable = traceFilesTable;
+}
+
+TraceErrorCode SetTraceStatus(bool enable)
+{
+    HILOG_INFO(LOG_CORE, "SetTraceStatus %{public}d", enable);
+    std::lock_guard<std::mutex> lock(g_traceMutex);
+    if (g_traceRootPath.empty()) {
+        if (!IsTraceMounted(g_traceRootPath)) {
+            HILOG_ERROR(LOG_CORE, "SetTraceStatus: TRACE_NOT_SUPPORTED.");
+            return TRACE_NOT_SUPPORTED;
+        }
+    }
+
+    if (!SetTraceNodeStatus(TRACING_ON_NODE, false)) {
+        return WRITE_TRACE_INFO_ERROR;
+    };
+
+    return SUCCESS;
 }
 } // namespace Hitrace
 } // namespace HiviewDFX
