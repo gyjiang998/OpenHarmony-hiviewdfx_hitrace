@@ -2021,6 +2021,11 @@ void SetTraceFilesTable(const std::vector<std::pair<std::string, int>>& traceFil
 {
     g_traceFilesTable = traceFilesTable;
 }
+
+TraceErrorCode SetTraceStatus(bool enable)
+{
+    return SUCCESS;
+}
 } // namespace Hitrace
 } // namespace HiviewDFX
 } // namespace OHOS
