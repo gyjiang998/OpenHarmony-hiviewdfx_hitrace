@@ -67,7 +67,7 @@ struct TraceParams {
 };
 
 constexpr uint16_t MAGIC_NUMBER = 57161;
-constexpr uint16_t VERSION_NUMBER = 1;
+constexpr uint16_t VERSION_NUMBER = 2;
 constexpr uint8_t FILE_RAW_TRACE = 0;
 constexpr uint8_t HM_FILE_RAW_TRACE = 1;
 constexpr uint64_t CACHE_TRACE_LOOP_SLEEP_TIME = 1;
@@ -75,18 +75,34 @@ constexpr int UNIT_TIME = 100000;
 constexpr int ALIGNMENT_COEFFICIENT = 4;
 constexpr int RECORD_LOOP_SLEEP = 1;
 
-const int DEFAULT_BUFFER_SIZE = 12 * 1024;
+std::shared_ptr<ProductConfigJsonParser> g_ProductConfigParser
+    = std::make_shared<ProductConfigJsonParser>("/sys_prod/etc/hiview/hitrace/hitrace_param.json");
 const int DEFAULT_FILE_SIZE = 100 * 1024;
 #ifdef HITRACE_UNITTEST
 const int DEFAULT_CACHE_FILE_SIZE = 15 * 1024;
 #else
 const int DEFAULT_CACHE_FILE_SIZE = 150 * 1024;
 #endif
+int GetDefaultBufferSize()
+{
+    constexpr int defaultBufferSize = 12 * 1024;
 #if defined(SNAPSHOT_TRACEBUFFER_SIZE) && (SNAPSHOT_TRACEBUFFER_SIZE != 0)
-const int HM_DEFAULT_BUFFER_SIZE = SNAPSHOT_TRACEBUFFER_SIZE;
+    constexpr int hmDefaultBufferSize = SNAPSHOT_TRACEBUFFER_SIZE;
 #else
-const int HM_DEFAULT_BUFFER_SIZE = 144 * 1024;
+    constexpr int hmDefaultBufferSize = 144 * 1024;
 #endif
+
+    if (!IsHmKernel()) {
+        return defaultBufferSize;
+    }
+
+    int bufferSize = g_ProductConfigParser->GetDefaultBufferSize();
+    if (bufferSize != 0) {
+        return bufferSize;
+    }
+
+    return hmDefaultBufferSize;
+}
 const int SAVED_CMDLINES_SIZE = 3072; // 3M
 const int BYTE_PER_KB = 1024;
 const int BYTE_PER_MB = 1024 * 1024;
@@ -104,6 +120,8 @@ const int SNAPSHOT_FILE_MAX_COUNT = 20;
 
 constexpr int DEFAULT_FULL_TRACE_LENGTH = 30;
 
+const char* const KERNEL_VERSION = "KERNEL_VERSION: ";
+
 struct alignas(ALIGNMENT_COEFFICIENT) TraceFileHeader {
     uint16_t magicNumber {MAGIC_NUMBER};
     uint8_t fileType {FILE_RAW_TRACE};
@@ -119,7 +137,8 @@ enum ContentType : uint8_t {
     CONTENT_TYPE_CPU_RAW = 4,
     CONTENT_TYPE_HEADER_PAGE = 30,
     CONTENT_TYPE_PRINTK_FORMATS = 31,
-    CONTENT_TYPE_KALLSYMS = 32
+    CONTENT_TYPE_KALLSYMS = 32,
+    CONTENT_TYPE_BASE_INFO = 33,
 };
 
 struct alignas(ALIGNMENT_COEFFICIENT) TraceFileContentHeader {
@@ -157,7 +176,7 @@ uint8_t g_traceMode = TraceMode::CLOSE;
 std::string g_traceRootPath;
 uint8_t g_buffer[BUFFER_SIZE] = {0};
 std::vector<std::pair<std::string, int>> g_traceFilesTable;
-std::vector<std::string> g_recordingOutput;
+std::vector<FileWithTime> g_recordingOutput;
 int g_outputFileSize = 0;
 int g_newTraceFileLimit = 0;
 int g_writeFileLimit = 0;
@@ -844,6 +863,37 @@ bool WriteTgids(int outFd, const std::string& outputFile)
     return WriteFile(CONTENT_TYPE_TGIDS, tgidsPath, outFd, outputFile);
 }
 
+ssize_t WriteKernelVersion(int outFd)
+{
+    static std::string kernelVersion = KERNEL_VERSION + GetKernelVersion() + "\n";
+    ssize_t writeRet = write(outFd, kernelVersion.data(), kernelVersion.size());
+    if (writeRet < 0) {
+        HILOG_WARN(LOG_CORE, "WriteKernelVersion fail, errno: %{public}d.", errno);
+        return 0;
+    } else {
+        return writeRet;
+    }
+}
+
+bool WriteBaseInfo(int outFd)
+{
+    struct TraceFileContentHeader contentHeader;
+    contentHeader.type = CONTENT_TYPE_BASE_INFO;
+    ssize_t writeRet = write(outFd, reinterpret_cast<char *>(&contentHeader), sizeof(contentHeader));
+    if (writeRet < 0) {
+        HILOG_WARN(LOG_CORE, "Write BaseInfo contentHeader fail, errno: %{public}d.", errno);
+        return false;
+    }
+    contentHeader.length += static_cast<uint32_t>(WriteKernelVersion(outFd));
+    uint32_t offset = contentHeader.length + sizeof(contentHeader);
+    off_t pos = lseek(outFd, 0, SEEK_CUR);
+    lseek(outFd, pos - offset, SEEK_SET);
+    write(outFd, reinterpret_cast<char *>(&contentHeader), sizeof(contentHeader));
+    lseek(outFd, pos, SEEK_SET);
+    g_outputFileSize += static_cast<int>(offset);
+    return true;
+}
+
 bool GenerateNewFile(int& outFd, std::string& outPath, const TRACE_TYPE traceType)
 {
     if (access(outPath.c_str(), F_OK) == 0) {
@@ -931,8 +981,10 @@ int32_t SearchTraceFiles(std::vector<std::string>& outputFiles, const uint64_t& 
     if (!g_traceJsonParser->ParseTraceJson(TRACE_SNAPSHOT_FILE_AGE)) {
         HILOG_WARN(LOG_CORE, "ProcessDump: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
     }
-    if ((!IsRootVersion()) || g_traceJsonParser->GetSnapShotFileAge()) {
-        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec);
+    if ((!IsRootVersion()) || g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::ENABLE ||
+        (g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::UNKNOWN &&
+        g_traceJsonParser->GetSnapShotFileAge())) {
+        DelSnapshotTraceFile(SNAPSHOT_FILE_MAX_COUNT, g_traceFileVec, g_ProductConfigParser->GetSnapshotFileSizeKb());
     }
     HILOG_INFO(LOG_CORE, "target trace time: [%{public}" PRIu64 ", %{public}" PRIu64 "].",
         inputTraceStartTime, inputTraceEndTime);
@@ -986,6 +1038,7 @@ bool CacheTraceLoop(const std::string &outputFileName)
             close(outFd);
             return false;
         }
+        WriteBaseInfo(outFd);
         WriteEventsFormat(outFd, outPath);
         while (g_cacheFlag.load()) {
             if (g_outputFileSize > fileSizeThreshold) {
@@ -1036,6 +1089,7 @@ void ProcessCacheTask()
     while (g_cacheFlag.load()) {
         std::string outputFileName = GenerateTraceFileName(TRACE_CACHE);
         if (CacheTraceLoop(outputFileName)) {
+            std::lock_guard<std::mutex> cacheLock(g_cacheTraceMutex);
             ClearCacheTraceFileBySize(g_cacheFileVec, g_totalFileSizeLimit);
             HILOG_INFO(LOG_CORE, "ProcessCacheTask: save cache file.");
         } else {
@@ -1065,11 +1119,11 @@ bool RecordTraceLoop(const std::string& outputFileName, bool isLimited)
         g_needGenerateNewTraceFile = false;
         ssize_t writeRet = TEMP_FAILURE_RETRY(write(outFd, reinterpret_cast<char *>(&header), sizeof(header)));
         if (writeRet < 0) {
-            HILOG_WARN(LOG_CORE, "Failed to write trace file header, errno: %{public}s, headerLen: %{public}zu.",
-                strerror(errno), sizeof(header));
+            HILOG_WARN(LOG_CORE, "Failed to write trace file header, errno: %{public}s.", strerror(errno));
             close(outFd);
             return false;
         }
+        WriteBaseInfo(outFd);
         WriteEventsFormat(outFd, outPath);
         while (g_recordFlag.load()) {
             if (isLimited && g_outputFileSize > fileSizeThreshold) {
@@ -1109,16 +1163,17 @@ void ProcessRecordTask()
 {
     {
         std::lock_guard<std::mutex> lock(g_recordingOutputMutex);
-        g_recordingOutput = {};
+        g_recordingOutput.clear();
+        GetTraceFilesInDir(g_recordingOutput, TRACE_RECORDING);
+        if ((!IsRootVersion()) || g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::ENABLE) {
+            // clear old record file before record tracing start.
+            DelOldRecordTraceFile(g_recordingOutput, g_currentTraceParams.fileLimit,
+                                  g_ProductConfigParser->GetRecordFileSizeKb());
+        }
     }
     const std::string threadName = "TraceDumpTask";
     prctl(PR_SET_NAME, threadName.c_str());
     HILOG_INFO(LOG_CORE, "ProcessRecordTask: trace dump thread start.");
-
-    if (!IsRootVersion()) {
-        // clear old record file before record tracing start.
-        DelOldRecordTraceFile(g_currentTraceParams.fileLimit);
-    }
 
     // if input filesize = 0, trace file should not be cut in root version.
     if (g_currentTraceParams.fileSize == 0 && IsRootVersion()) {
@@ -1127,7 +1182,7 @@ void ProcessRecordTask()
             GenerateTraceFileName(TRACE_RECORDING) : g_currentTraceParams.outputFile;
         if (RecordTraceLoop(outputFileName, g_needLimitFileSize)) {
             std::lock_guard<std::mutex> lock(g_recordingOutputMutex);
-            g_recordingOutput.push_back(outputFileName);
+            g_recordingOutput.emplace_back(outputFileName);
         }
         g_recordEnd.store(true);
         g_needLimitFileSize = true;
@@ -1135,15 +1190,16 @@ void ProcessRecordTask()
     }
 
     while (g_recordFlag.load()) {
-        if (!IsRootVersion()) {
+        if (!IsRootVersion() || g_ProductConfigParser->GetRootAgeingStatus() == ConfigStatus::ENABLE) {
             std::lock_guard<std::mutex> lock(g_recordingOutputMutex);
-            ClearOldTraceFile(g_recordingOutput, g_currentTraceParams.fileLimit);
+            ClearOldTraceFile(g_recordingOutput, g_currentTraceParams.fileLimit,
+                g_ProductConfigParser->GetRecordFileSizeKb());
         }
         // Generate file name
         std::string outputFileName = GenerateTraceFileName(TRACE_RECORDING);
         if (RecordTraceLoop(outputFileName, true)) {
             std::lock_guard<std::mutex> lock(g_recordingOutputMutex);
-            g_recordingOutput.push_back(outputFileName);
+            g_recordingOutput.emplace_back(outputFileName);
         } else {
             break;
         }
@@ -1169,7 +1225,7 @@ bool ReadRawTrace(std::string& outputFileName)
         return false;
     }
 
-    if (WriteEventsFormat(outFd, outPath) && WriteCpuRaw(outFd, outPath) &&
+    if (WriteBaseInfo(outFd) && WriteEventsFormat(outFd, outPath) && WriteCpuRaw(outFd, outPath) &&
         WriteCmdlines(outFd, outPath) && WriteTgids(outFd, outPath) &&
         WriteHeaderPage(outFd, outPath) && WritePrintkFormats(outFd, outPath) &&
         WriteKallsyms(outFd)) {
@@ -1479,7 +1535,7 @@ TraceErrorCode HandleDefaultTraceOpen(const std::vector<std::string>& tagGroups)
     if (custBufSz > 0) {
         defaultTraceParams.bufferSize = std::to_string(custBufSz);
     } else {
-        int traceBufSz = IsHmKernel() ? HM_DEFAULT_BUFFER_SIZE : DEFAULT_BUFFER_SIZE;
+        int traceBufSz = GetDefaultBufferSize();
         defaultTraceParams.bufferSize = std::to_string(traceBufSz);
     }
     defaultTraceParams.clockType = "boot";
@@ -1643,6 +1699,16 @@ void SanitizeRetInfo(TraceRetInfo& traceRetInfo)
         std::min(traceRetInfo.coverDuration, static_cast<int>(DEFAULT_FULL_TRACE_LENGTH * S_TO_MS));
     traceRetInfo.coverRatio = std::min(traceRetInfo.coverRatio, MAX_RATIO_UNIT);
 }
+
+void FilterRecordResult(std::vector<std::string>& outputFiles, const std::vector<FileWithTime>& recordingOutput)
+{
+    outputFiles.clear();
+    for (const auto& output : recordingOutput) {
+        if (output.isNewFile) {
+            outputFiles.emplace_back(output.filename);
+        }
+    }
+}
 } // namespace
 
 #ifdef HITRACE_UNITTEST
@@ -1686,9 +1752,9 @@ TraceErrorCode OpenTrace(const std::vector<std::string>& tagGroups)
         HILOG_WARN(LOG_CORE, "OpenTrace: Failed to parse TRACE_SNAPSHOT_FILE_AGE.");
     }
     RefreshTraceVec(g_traceFileVec, TRACE_SNAPSHOT);
-    RefreshTraceVec(g_cacheFileVec, TRACE_CACHE);
     {
         std::lock_guard<std::mutex> cacheLock(g_cacheTraceMutex);
+        RefreshTraceVec(g_cacheFileVec, TRACE_CACHE);
         ClearCacheTraceFileByDuration(g_cacheFileVec);
     }
     g_sysInitParamTags = GetSysParamTags();
@@ -1880,7 +1946,7 @@ TraceRetInfo RecordTraceOff()
         ret.errorCode = WRONG_TRACE_MODE;
 
         std::lock_guard<std::mutex> lock(g_recordingOutputMutex);
-        ret.outputFiles = g_recordingOutput;
+        FilterRecordResult(ret.outputFiles, g_recordingOutput);
         return ret;
     }
 
@@ -1892,7 +1958,7 @@ TraceRetInfo RecordTraceOff()
     ret.errorCode = SUCCESS;
 
     std::lock_guard<std::mutex> outputFileslock(g_recordingOutputMutex);
-    ret.outputFiles = g_recordingOutput;
+    FilterRecordResult(ret.outputFiles, g_recordingOutput);
     HILOG_INFO(LOG_CORE, "Recording trace off.");
     g_traceMode &= ~TraceMode::RECORD;
     return ret;

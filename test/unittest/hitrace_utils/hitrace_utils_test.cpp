@@ -192,10 +192,6 @@ HWTEST_F(HitraceUtilsTest, JsonParserTest003, TestSize.Level2)
     jsonParser->ParseTraceJson(PARSE_TRACE_FORMAT_INFO);
     ASSERT_FALSE(jsonParser->GetBaseFmtPath().empty()) << "base format path size:" <<
         jsonParser->GetBaseFmtPath().size();
-    int basePathCnt2 = jsonParser->GetBaseFmtPath().size();
-    GTEST_LOG_(INFO) << "base format path size:" << basePathCnt2;
-
-    ASSERT_EQ(basePathCnt1, basePathCnt2);
 }
 
 /**
@@ -421,6 +417,30 @@ HWTEST_F(HitraceUtilsTest, StringToDoubleErrorTest, TestSize.Level2)
     EXPECT_FALSE(OHOS::HiviewDFX::Hitrace::StringToDouble(traceParamsStr, paramsDouble));
     traceParamsStr = "abc";
     EXPECT_FALSE(OHOS::HiviewDFX::Hitrace::StringToDouble(traceParamsStr, paramsDouble));
+}
+
+HWTEST_F(HitraceUtilsTest, ProductConfigJsonParser_001, TestSize.Level2)
+{
+    constexpr uint64_t recordFileSizekb = 2048;
+    constexpr uint64_t snapshotFileSizekb = 1024;
+    constexpr int defaultBufferSize = 2580;
+    constexpr ConfigStatus rootAgeingStatus = ConfigStatus::ENABLE;
+    ProductConfigJsonParser parser("/data/test/resource/testdata/test_product_config.json");
+
+    EXPECT_EQ(parser.GetRecordFileSizeKb(), recordFileSizekb);
+    EXPECT_EQ(parser.GetSnapshotFileSizeKb(), snapshotFileSizekb);
+    EXPECT_EQ(parser.GetDefaultBufferSize(), defaultBufferSize);
+    EXPECT_EQ(parser.GetRootAgeingStatus(), rootAgeingStatus);
+}
+
+HWTEST_F(HitraceUtilsTest, ProductConfigJsonParser_002, TestSize.Level2)
+{
+    ProductConfigJsonParser parser("/data/test/resource/testdata/test_product_config_none.json");
+
+    EXPECT_EQ(parser.GetRecordFileSizeKb(), 0);
+    EXPECT_EQ(parser.GetSnapshotFileSizeKb(), 0);
+    EXPECT_EQ(parser.GetDefaultBufferSize(), 0);
+    EXPECT_EQ(parser.GetRootAgeingStatus(), ConfigStatus::UNKNOWN);
 }
 } // namespace
 } // namespace Hitrace

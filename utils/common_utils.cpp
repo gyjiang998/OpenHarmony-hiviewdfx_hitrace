@@ -334,6 +334,17 @@ void WriteEventFile(const std::string& srcPath, const int fd)
     HILOG_INFO(LOG_CORE, "WriteEventFile end, path: %{public}s, data size: (%{public}" PRIu64 ").",
         srcPath.c_str(), static_cast<uint64_t>(readLen));
 }
+
+std::string GetKernelVersion()
+{
+    utsname unameBuf;
+    if (uname(&unameBuf) == 0) {
+        return unameBuf.release;
+    } else {
+        HILOG_ERROR(LOG_CORE, "GetKernelVersion failed, errno: %{public}s", strerror(errno));
+        return "";
+    }
+}
 } // namespace Hitrace
 } // namespace HiviewDFX
 } // namespace OHOS
