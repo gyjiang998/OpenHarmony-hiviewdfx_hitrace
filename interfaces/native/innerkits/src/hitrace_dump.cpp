@@ -25,6 +25,7 @@
 #include <mutex>
 #include <set>
 #include <sys/epoll.h>
+#include <sys/file.h>
 #include <sys/prctl.h>
 #include <sys/sysinfo.h>
 #include <sys/wait.h>
@@ -35,6 +36,7 @@
 #include "common_utils.h"
 #include "dynamic_buffer.h"
 #include "hitrace_meter.h"
+#include "hitrace_option/hitrace_option.h"
 #include "hilog/log.h"
 #include "parameters.h"
 #include "securec.h"
@@ -57,6 +59,7 @@ namespace {
 struct TraceParams {
     std::vector<std::string> tags;
     std::vector<std::string> tagGroups;
+    std::string filterPids;
     std::string bufferSize;
     std::string clockType;
     std::string isOverWrite;
@@ -202,6 +205,8 @@ TraceParams g_currentTraceParams = {};
 std::shared_ptr<TraceJsonParser> g_traceJsonParser = nullptr;
 std::atomic<uint8_t> g_interruptDump(0);
 
+const std::string TELEMETRY_APP_PARAM = "persist.hiviewdfx.hitrace.telemetry.app";
+
 bool IsTraceOpen()
 {
     return (g_traceMode & TraceMode::OPEN) != 0;
@@ -324,9 +329,9 @@ bool WriteStrToFile(const std::string& filename, const std::string& str)
     return WriteStrToFileInner(g_traceRootPath + filename, str);
 }
 
-void SetTraceNodeStatus(const std::string &path, bool enabled)
+bool SetTraceNodeStatus(const std::string &path, bool enabled)
 {
-    WriteStrToFile(path, enabled ? "1" : "0");
+    return WriteStrToFile(path, enabled ? "1" : "0");
 }
 
 void TruncateFile()
@@ -349,6 +354,54 @@ bool SetProperty(const std::string& property, const std::string& value)
         HILOG_INFO(LOG_CORE, "SetProperty: set %{public}s success.", value.c_str());
     }
     return result;
+}
+
+void ClearFilterParam()
+{
+    bool ok = true;
+    if (!OHOS::system::SetParameter(TELEMETRY_APP_PARAM, "")) {
+        HILOG_ERROR(LOG_CORE, "ClearFilterParam: clear param fail");
+        ok = false;
+    }
+    if (ClearFilterPid() != HITRACE_NO_ERROR) {
+        HILOG_ERROR(LOG_CORE, "ClearFilterParam: clear pid fail");
+        ok = false;
+    }
+
+    HILOG_INFO(LOG_CORE, "ClearFilterParam %{public}d.", ok);
+}
+
+void WriteFilterPid(const std::string& filterPids)
+{
+    std::string filename = g_traceRootPath + "set_event_pid";
+    if (access(filename.c_str(), W_OK) < 0) {
+        HILOG_WARN(LOG_CORE, "WriteFilterPid: Failed to access %{public}s, errno(%{public}d).",
+            filename.c_str(), errno);
+        return;
+    }
+
+    int fd = open(filename.c_str(), O_RDWR);
+    if (fd == -1) {
+        HILOG_ERROR(LOG_CORE, "WriteFilterPid: %{public}s open failed %{public}d", filename.c_str(), errno);
+        return;
+    }
+
+    if (flock(fd, LOCK_EX) != 0) {
+        HILOG_ERROR(LOG_CORE, "WriteFilterPid: %{public}s lock failed.", filename.c_str());
+        close(fd);
+        return;
+    }
+
+    std::string str = filterPids;
+    std::replace(str.begin(), str.end(), ',', ' ');
+    if (write(fd, str.c_str(), str.size()) < 0) {
+        HILOG_ERROR(LOG_CORE, "WriteFilterPid: %{public}s write failed %{public}d", filename.c_str(), errno);
+    } else {
+        HILOG_INFO(LOG_CORE, "WriteFilterPid: write success, size=%{public}zu", str.size());
+    }
+
+    flock(fd, LOCK_UN);
+    close(fd);
 }
 
 // close all trace node
@@ -490,6 +543,8 @@ bool SetTraceSetting(const TraceParams& traceParams, const std::map<std::string,
     WriteStrToFile("saved_cmdlines_size", std::to_string(SAVED_CMDLINES_SIZE));
     WriteStrToFile("options/record-tgid", "1");
     WriteStrToFile("options/record-cmd", "1");
+
+    WriteFilterPid(traceParams.filterPids);
     return true;
 }
 
@@ -1645,6 +1700,8 @@ bool ParseArgs(const std::string& args, TraceParams& traceParams, const std::map
                 return false;
             }
             OHOS::system::SetParameter(TRACE_KEY_APP_PID, pidStr);
+        } else if (itemName == "filterPids") {
+            traceParams.filterPids = item.substr(pos + 1);
         } else {
             HILOG_ERROR(LOG_CORE, "Extra trace command line options appear when ParseArgs: %{public}s, return false.",
                 itemName.c_str());
@@ -1737,6 +1794,7 @@ uint8_t GetTraceMode()
 TraceErrorCode OpenTrace(const std::vector<std::string>& tagGroups)
 {
     std::lock_guard<std::mutex> lock(g_traceMutex);
+    ClearFilterParam();
     if (g_traceMode != TraceMode::CLOSE) {
         HILOG_ERROR(LOG_CORE, "OpenTrace: WRONG_TRACE_MODE, current trace mode: %{public}u.",
             static_cast<uint32_t>(g_traceMode));
@@ -1971,6 +2029,7 @@ TraceRetInfo RecordTraceOff()
 TraceErrorCode CloseTrace()
 {
     std::lock_guard<std::mutex> lock(g_traceMutex);
+    ClearFilterParam();
     HILOG_INFO(LOG_CORE, "CloseTrace start.");
     if (g_traceMode == TraceMode::CLOSE) {
         HILOG_INFO(LOG_CORE, "Trace has already been closed.");
@@ -2020,6 +2079,24 @@ std::vector<std::pair<std::string, int>> GetTraceFilesTable()
 void SetTraceFilesTable(const std::vector<std::pair<std::string, int>>& traceFilesTable)
 {
     g_traceFilesTable = traceFilesTable;
+}
+
+TraceErrorCode SetTraceStatus(bool enable)
+{
+    HILOG_INFO(LOG_CORE, "SetTraceStatus %{public}d", enable);
+    std::lock_guard<std::mutex> lock(g_traceMutex);
+    if (g_traceRootPath.empty()) {
+        if (!IsTraceMounted(g_traceRootPath)) {
+            HILOG_ERROR(LOG_CORE, "SetTraceStatus: TRACE_NOT_SUPPORTED.");
+            return TRACE_NOT_SUPPORTED;
+        }
+    }
+
+    if (!SetTraceNodeStatus(TRACING_ON_NODE, false)) {
+        return WRITE_TRACE_INFO_ERROR;
+    };
+
+    return SUCCESS;
 }
 } // namespace Hitrace
 } // namespace HiviewDFX
