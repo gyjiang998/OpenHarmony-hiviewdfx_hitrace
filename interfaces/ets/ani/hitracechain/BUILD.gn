@@ -32,6 +32,7 @@ ohos_shared_library("hitrace_chain_ani") {
     "bounds_checking_function:libsec_shared",
     "hilog:libhilog",
     "runtime_core:ani",
+    "runtime_core:ani_helpers",
   ]
   if (defined(ohos_lite)) {
     external_deps += [ "hilog_lite:hilog_lite" ]
