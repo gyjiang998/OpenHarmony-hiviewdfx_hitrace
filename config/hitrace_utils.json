@@ -17,6 +17,12 @@
             "tag_offset": 7,
             "type": 0
         },
+        "ringtone": {
+            "description": "Ringtone",
+            "tag_offset": 8,
+            "sysFiles": [],
+            "type": 0
+        },
         "animation": {
             "description": "Animation",
             "tag_offset": 9,
