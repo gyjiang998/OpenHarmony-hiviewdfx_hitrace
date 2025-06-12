@@ -113,6 +113,8 @@ constexpr uint64_t HITRACE_TAG_COMMERCIAL = (1ULL << 5); // Tag for commercial v
     HITRACE_METER_NAME_EX(level, TAG, __func__, customArgs)
 #define HITRACE_METER_FMT_EX(level, TAG, customArgs, fmt, ...) \
     HitraceMeterFmtScopedEx TOKENPASTE2(tracer, __LINE__)(level, TAG, customArgs, fmt, ##__VA_ARGS__)
+#define NOTIFICATION_HITRACE(tag) \
+    HITRACE_METER_NAME_EX(HiTraceOutputLevel::HITRACE_LEVEL_INFO, tag, __PRETTY_FUNCTION__, "")
 
 /**
  * Update trace label when your process has started.
