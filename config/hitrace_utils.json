@@ -1,6 +1,7 @@
 {
     "snapshot_buffer_kb" : 0,
     "snapshot_file_aging": 1,
+    "record_file_aging": 0,
     "tag_category": {
         "commercial": {
             "description": "Commercial version tag",
