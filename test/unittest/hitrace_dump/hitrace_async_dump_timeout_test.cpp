@@ -56,6 +56,7 @@ HWTEST_F(HitraceAsyncDumpTimeoutTest, DumpTraceAsyncTimeoutTest001, TestSize.Lev
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
 
     std::function<void(TraceRetInfo)> func = [](TraceRetInfo traceInfo) {
+        EXPECT_GT(traceInfo.outputFiles.size(), 0);
         off_t totalFileSz = 0;
         for (auto& files : traceInfo.outputFiles) {
             totalFileSz += GetFileSize(files);
