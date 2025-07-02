@@ -60,12 +60,12 @@ std::atomic<bool> g_interruptCache(false);
 std::atomic<bool> g_readFlag(true);
 std::atomic<bool> g_writeFlag(true);
 
-std::vector<std::string> FilterLoopTraceResult(const std::vector<TraceFileInfo>& looptraceFiles)
+std::vector<TraceFileWithSize> FilterLoopTraceResult(const std::vector<TraceFileInfo>& looptraceFiles)
 {
-    std::vector<std::string> outputFiles = {};
+    std::vector<TraceFileWithSize> outputFiles = {};
     for (const auto& output : looptraceFiles) {
         if (output.isNewFile) {
-            outputFiles.emplace_back(output.filename);
+            outputFiles.push_back({output.filename, output.fileSize});
         }
     }
     return outputFiles;
@@ -388,7 +388,7 @@ bool TraceDumpExecutor::StartDumpTraceLoop(const TraceDumpParam& param)
     return true;
 }
 
-std::vector<std::string> TraceDumpExecutor::StopDumpTraceLoop()
+std::vector<TraceFileWithSize> TraceDumpExecutor::StopDumpTraceLoop()
 {
     g_isDumpRunning.store(false);
     while (!g_isDumpEnded.load()) {
@@ -799,9 +799,6 @@ bool TraceDumpExecutor::DoReadRawTrace(TraceDumpTask& task)
         HILOG_ERROR(LOG_CORE, "DoReadRawTrace: strncpy_s failed.");
     }
     task.status = TraceDumpStatus::READ_DONE;
-    if (task.code == TraceErrorCode::SUCCESS && task.fileSize > task.fileSizeLimit) {
-        task.isFileSizeOverFlow = true;
-    }
     if (!UpdateTraceDumpTask(task)) {
         HILOG_ERROR(LOG_CORE, "DoReadRawTrace: update trace dump task failed.");
         return false;
@@ -836,9 +833,6 @@ bool TraceDumpExecutor::DoWriteRawTrace(TraceDumpTask& task)
     task.code = ret.code;
     task.fileSize = static_cast<int64_t>(GetFileSize(std::string(task.outputFile)));
     task.status = TraceDumpStatus::WRITE_DONE;
-    if (task.code == TraceErrorCode::SUCCESS && task.fileSize > task.fileSizeLimit) {
-        task.isFileSizeOverFlow = true;
-    }
 #ifdef HITRACE_UNITTEST
     sleep(10); // 10 : sleep 10 seconds to construct a timeout task
 #endif

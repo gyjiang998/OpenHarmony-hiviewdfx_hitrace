@@ -69,14 +69,12 @@ TraceRetInfo DumpTrace(int maxDuration = 0, uint64_t utTraceEndTime = 0);
  * ---- If maxDuration is less than 0, it is illegal input parameter.
  * utTraceEndTime: the retrospective starting time stamp of target trace.
  * ----If utTraceEndTime = 0, it is not set.
- * fileSizeLimit: the maximum size(bytes) of the trace file.
- * ----If fileSizeLimit is 0, it is not set.
  * asyncCallback: the callback function to handle the trace result.
  * ----If asyncCallback is nullptr, it is not set.
  * return TraceErrorCode::SUCCESS if any trace is captured between the designated interval
  * return TraceErrorCode::OUT_OF_TIME otherwise.
  */
-TraceRetInfo DumpTraceAsync(int maxDuration = 0, uint64_t utTraceEndTime = 0, int64_t fileSizeLimit = 0,
+TraceRetInfo DumpTraceAsync(int maxDuration = 0, uint64_t utTraceEndTime = 0,
     std::function<void(TraceRetInfo)> asyncCallback = nullptr);
 
 /**

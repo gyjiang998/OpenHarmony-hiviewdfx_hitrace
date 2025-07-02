@@ -57,24 +57,20 @@ HWTEST_F(HitraceAsyncDumpTimeoutTest, DumpTraceAsyncTimeoutTest001, TestSize.Lev
 
     std::function<void(TraceRetInfo)> func = [](TraceRetInfo traceInfo) {
         EXPECT_GT(traceInfo.outputFiles.size(), 0);
-        off_t totalFileSz = 0;
-        for (auto& files : traceInfo.outputFiles) {
-            totalFileSz += GetFileSize(files);
-            GTEST_LOG_(INFO) << "output: " << files << " file size : " << GetFileSize(files);
+        for (auto& file : traceInfo.outputFiles) {
+            GTEST_LOG_(INFO) << "output: " << file.filename << " file size : " << file.fileSize;
+            EXPECT_EQ(file.fileSize, GetFileSize(file.filename));
         }
-        EXPECT_EQ(totalFileSz, traceInfo.fileSize);
     };
-    auto ret = DumpTraceAsync(0, 0, INT64_MAX, func);
+    auto ret = DumpTraceAsync(0, 0, func);
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
-    GTEST_LOG_(INFO) << "interface return file size : " << ret.fileSize;
     for (auto file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file : " << file;
+        GTEST_LOG_(INFO) << "interface return file : " << file.filename << " file size : " << file.fileSize;
     }
-    ret = DumpTraceAsync(0, 0, INT64_MAX, func);
+    ret = DumpTraceAsync(0, 0, func);
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
-    GTEST_LOG_(INFO) << "interface return file size : " << ret.fileSize;
     for (auto file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file : " << file;
+        GTEST_LOG_(INFO) << "interface return file : " << file.filename << " file size : " << file.fileSize;
     }
     sleep(15); // 15 : wait 15 seconds to avoid crash in SIGPIPE
     // Close trace after async dump

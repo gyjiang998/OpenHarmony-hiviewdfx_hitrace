@@ -66,12 +66,15 @@ struct TraceDumpRequest {
     uint64_t taskId;
 };
 
+struct TraceFileWithSize {
+    std::string filename;
+    int64_t fileSize;
+};
+
 struct TraceRetInfo {
     TraceErrorCode errorCode;
     uint8_t mode = 0;
-    bool isOverflowControl = false;
-    std::vector<std::string> outputFiles;
-    int64_t fileSize = 0;
+    std::vector<TraceFileWithSize> outputFiles;
     int32_t coverRatio = 0;
     int32_t coverDuration = 0;
     std::vector<std::string> tags;
@@ -91,9 +94,7 @@ struct TraceDumpTask {
     uint64_t traceEndTime = 0;
     char outputFile[TRACE_FILE_LEN] = { 0 };
     int64_t fileSize = 0;
-    int64_t fileSizeLimit = 0;
     bool hasSyncReturn = false;
-    bool isFileSizeOverFlow = false;
     TraceErrorCode code = TraceErrorCode::UNSET;
     TraceDumpStatus status = TraceDumpStatus::START;
 };

@@ -88,9 +88,10 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest001, TestSize.Level2)
     sleep(3);
     auto list = traceDumpExecutor.StopDumpTraceLoop();
     EXPECT_GT(list.size(), 0);
-    for (const auto& filename : list) {
-        GTEST_LOG_(INFO) << filename;
-        EXPECT_GT(GetFileSize(filename), 0);
+    for (const auto& file : list) {
+        GTEST_LOG_(INFO) << file.filename;
+        EXPECT_GT(file.fileSize, 0);
+        EXPECT_EQ(file.fileSize, GetFileSize(file.filename));
     }
     traceLoopThread.join();
     ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);

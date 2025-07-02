@@ -468,8 +468,7 @@ void SearchTraceFiles(const uint64_t& inputTraceStartTime, const uint64_t& input
                 g_traceFileVec.push_back(file);
             }
         }
-        traceRetInfo.outputFiles.push_back(file.filename);
-        traceRetInfo.fileSize += file.fileSize;
+        traceRetInfo.outputFiles.push_back({file.filename, file.fileSize});
     }
     traceRetInfo.coverDuration += coverDuration;
 }
@@ -609,10 +608,9 @@ TraceErrorCode HandleDumpResult(std::string& reOutPath, TraceRetInfo& traceRetIn
             RemoveFile(reOutPath);
         } else { // success
             g_traceFileVec.push_back(traceFileInfo);
-            traceRetInfo.outputFiles.push_back(traceFileInfo.filename);
+            traceRetInfo.outputFiles.push_back({traceFileInfo.filename, traceFileInfo.fileSize});
             traceRetInfo.coverDuration +=
                 static_cast<int32_t>(traceFileInfo.traceEndTime - traceFileInfo.traceStartTime);
-            traceRetInfo.fileSize += traceFileInfo.fileSize;
         }
     }
 
@@ -634,17 +632,13 @@ void HandleAsyncDumpResult(TraceDumpTask& task, TraceRetInfo& traceRetInfo)
         } else { // success
             traceFileInfo.fileSize = task.fileSize;
             g_traceFileVec.push_back(traceFileInfo);
-            traceRetInfo.outputFiles.push_back(traceFileInfo.filename);
+            traceRetInfo.outputFiles.push_back({traceFileInfo.filename, traceFileInfo.fileSize});
             traceRetInfo.coverDuration +=
                 static_cast<int32_t>(traceFileInfo.traceEndTime - traceFileInfo.traceStartTime);
-            traceRetInfo.fileSize += traceFileInfo.fileSize;
         }
         traceRetInfo.errorCode = task.code;
     } else {
         traceRetInfo.errorCode = traceRetInfo.outputFiles.empty() ? task.code : TraceErrorCode::SUCCESS;
-    }
-    if (task.isFileSizeOverFlow || traceRetInfo.fileSize > task.fileSizeLimit) {
-        traceRetInfo.isOverflowControl = true;
     }
 }
 
@@ -760,12 +754,8 @@ void WaitAsyncDumpRetLoop(const std::shared_ptr<HitraceDumpPipe> pipe)
             HILOG_INFO(LOG_CORE, "WaitAsyncDumpRetLoop: task finished.");
             std::lock_guard<std::mutex> lock(g_traceRetAndCallbackMutex);
             auto traceRetInfo = g_traceRetInfos[task.time];
-            traceRetInfo.fileSize = 0;
             for (auto& file : traceRetInfo.outputFiles) {
-                traceRetInfo.fileSize += GetFileSize(file);
-            }
-            if (traceRetInfo.fileSize > task.fileSizeLimit) {
-                traceRetInfo.isOverflowControl = true;
+                file.fileSize = GetFileSize(file.filename);
             }
             if (g_callbacks[task.time] != nullptr) {
                 g_callbacks[task.time](traceRetInfo);
@@ -819,7 +809,7 @@ bool SetSigChldHandler()
     return true;
 }
 
-TraceErrorCode ProcessDumpAsync(const uint64_t taskid, const int64_t fileSizeLimit, TraceRetInfo& traceRetInfo)
+TraceErrorCode ProcessDumpAsync(const uint64_t taskid, TraceRetInfo& traceRetInfo)
 {
     auto taskCnt = TraceDumpExecutor::GetInstance().GetTraceDumpTaskCount();
     if (GetRemainingSpace("/data") <= SNAPSHOT_MIN_REMAINING_SPACE + taskCnt * DEFAULT_ASYNC_TRACE_SIZE) {
@@ -833,8 +823,7 @@ TraceErrorCode ProcessDumpAsync(const uint64_t taskid, const int64_t fileSizeLim
     TraceDumpTask task = {
         .time = taskid,
         .traceStartTime = g_traceStartTime,
-        .traceEndTime = g_traceEndTime,
-        .fileSizeLimit = fileSizeLimit
+        .traceEndTime = g_traceEndTime
     };
     HILOG_INFO(LOG_CORE, "ProcessDumpAsync: new task id[%{public}" PRIu64 "]", task.time);
     if (taskCnt > 0) {
@@ -1140,7 +1129,7 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
         traceRetInfo.errorCode = OUT_OF_TIME;
     } else {
         for (const auto& file: traceRetInfo.outputFiles) {
-            HILOG_INFO(LOG_CORE, "dumptrace file is %{public}s.", file.c_str());
+            HILOG_INFO(LOG_CORE, "dumptrace file is %{public}s.", file.filename.c_str());
         }
         traceRetInfo.errorCode = SUCCESS;
     }
@@ -1333,8 +1322,7 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     return ret;
 }
 
-TraceRetInfo DumpTraceAsync(int maxDuration, uint64_t utTraceEndTime, int64_t fileSizeLimit,
-    std::function<void(TraceRetInfo)> asyncCallback)
+TraceRetInfo DumpTraceAsync(int maxDuration, uint64_t utTraceEndTime, std::function<void(TraceRetInfo)> asyncCallback)
 {
     std::lock_guard<std::mutex> lock(g_traceMutex);
     TraceRetInfo ret;
@@ -1366,7 +1354,7 @@ TraceRetInfo DumpTraceAsync(int maxDuration, uint64_t utTraceEndTime, int64_t fi
     auto taskid = GetCurBootTime();
     std::unique_lock<std::mutex> retLck(g_traceRetAndCallbackMutex);
     g_callbacks[taskid] = asyncCallback;
-    ret.errorCode = ProcessDumpAsync(taskid, fileSizeLimit, ret);
+    ret.errorCode = ProcessDumpAsync(taskid, ret);
     if (ret.errorCode != TraceErrorCode::ASYNC_DUMP) {
         LoadDumpRet(ret, committedDuration);
         SanitizeRetInfo(ret);

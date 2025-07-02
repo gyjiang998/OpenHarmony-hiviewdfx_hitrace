@@ -31,7 +31,6 @@ namespace HiviewDFX {
 namespace Hitrace {
 namespace {
 constexpr int MAX_DURATION = 30;
-constexpr int MAX_FILE_SIZE = 1024 * 1024;
 }
 void HitraceDumpCmdModeTest(const uint8_t* data, size_t size)
 {
@@ -119,16 +118,13 @@ void HitraceDumpAsyncTest(const uint8_t* data, size_t size)
 {
     int maxDuration = 0;
     uint64_t utTraceEndTime = 0;
-    int64_t fileSizeLimit = 0;
-    if (size < sizeof(maxDuration) + sizeof(utTraceEndTime) + sizeof(fileSizeLimit)) {
+    if (size < sizeof(maxDuration) + sizeof(utTraceEndTime)) {
         return;
     }
     StreamToValueInfo(data, maxDuration);
     StreamToValueInfo(data, utTraceEndTime);
-    StreamToValueInfo(data, fileSizeLimit);
 
     maxDuration = maxDuration > MAX_DURATION ? MAX_DURATION : maxDuration;
-    fileSizeLimit = fileSizeLimit > MAX_FILE_SIZE ? MAX_FILE_SIZE : fileSizeLimit;
 
     std::vector<std::string> hitraceTags = { "sched", "freq", "idle", "disk" };
     std::cout << "trace mode : " << GetTraceMode() << std::endl;
@@ -139,11 +135,11 @@ void HitraceDumpAsyncTest(const uint8_t* data, size_t size)
     std::function<void(TraceRetInfo)> asyncCallback = [](TraceRetInfo traceInfo) {
         std::cout << "Async dump completed with error code: " << static_cast<int>(traceInfo.errorCode) << std::endl;
         for (const auto& file : traceInfo.outputFiles) {
-            std::cout << "Output file: " << file << std::endl;
+            std::cout << "Output file: " << file.filename << " file size: " << file.fileSize << std::endl;
         }
     };
 
-    (void)DumpTraceAsync(maxDuration, utTraceEndTime, fileSizeLimit, asyncCallback);
+    (void)DumpTraceAsync(maxDuration, utTraceEndTime, asyncCallback);
     sleep(1);
     (void)CloseTrace();
     std::cout << "trace mode : " << GetTraceMode() << std::endl;
