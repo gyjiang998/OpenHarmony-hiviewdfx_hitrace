@@ -25,12 +25,13 @@ export default namespace hiTraceMeter {
 
     native function startTrace(name: string, taskId: number): void;
     native function finishTrace(name: string, taskId: number): void;
-    native function traceByValue(name: string, count: number): void;
+    native function traceByValue_chinast_1(name: string, count: number): void;
     native function startSyncTrace(level: HiTraceOutputLevel, name: string, customArgs?: string): void;
     native function finishSyncTrace(level: HiTraceOutputLevel): void;
     native function startAsyncTrace(level: HiTraceOutputLevel, name: string, taskId: number,
                                     customCategory: string, customArgs?: string): void;
     native function finishAsyncTrace(level: HiTraceOutputLevel, name: string, taskId: number): void;
-    native function traceByValue(level: HiTraceOutputLevel, name: string, count: number): void;
+    native function traceByValue_chinast_2(level: HiTraceOutputLevel, name: string, count: number): void;
+    overload traceByValue{traceByValue_chinast_1,traceByValue_chinast_2}
     native function isTraceEnabled(): boolean;
 }
