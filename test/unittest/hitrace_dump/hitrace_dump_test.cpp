@@ -87,13 +87,13 @@ struct alignas(ALIGNMENT_COEFFICIENT) TraceFileContentHeader {
     uint32_t length;
 };
 
-bool TraverseFiles(std::vector<std::string> files, std::string outputFileName)
+bool TraverseFiles(std::vector<TraceFileWithSize> files, std::string outputFileName)
 {
     int i = 1;
     bool isExists = false;
-    for (std::vector<std::string>::iterator iter = files.begin(); iter != files.end(); iter++) {
-        isExists |= (strcmp(iter->c_str(), outputFileName.c_str()) == 0);
-        HILOG_INFO(LOG_CORE, "ret.outputFile%{public}d: %{public}s", i++, iter->c_str());
+    for (std::vector<TraceFileWithSize>::iterator iter = files.begin(); iter != files.end(); iter++) {
+        isExists |= (strcmp(iter->filename.c_str(), outputFileName.c_str()) == 0);
+        HILOG_INFO(LOG_CORE, "ret.outputFile%{public}d: %{public}s", i++, iter->filename.c_str());
     }
     return isExists;
 }
@@ -165,9 +165,9 @@ void InitFileFromDir()
     DeleteTraceFileInDir(GetTraceFilesInDir(TRACE_TYPE::TRACE_SNAPSHOT));
 }
 
-static std::vector<std::string> GetRecordTrace()
+static std::vector<TraceFileWithSize> GetRecordTrace()
 {
-    std::vector<std::string> result;
+    std::vector<TraceFileWithSize> result;
     std::string args = "tags:sched clockType:boot bufferSize:1024 overwrite:1";
     auto errorCode = OpenTrace(args);
     if (errorCode!= TraceErrorCode::SUCCESS) {
@@ -191,9 +191,9 @@ static std::vector<std::string> GetRecordTrace()
     return ret.outputFiles;
 }
 
-static std::vector<std::string> GetCacheTrace()
+static std::vector<TraceFileWithSize> GetCacheTrace()
 {
-    std::vector<std::string> result;
+    std::vector<TraceFileWithSize> result;
     const std::vector<std::string> tagGroups = {"scene_performance"};
     auto errorCode = OpenTrace(tagGroups);
     if (errorCode != TraceErrorCode::SUCCESS) {
@@ -223,9 +223,9 @@ static std::vector<std::string> GetCacheTrace()
     return ret.outputFiles;
 }
 
-static std::vector<std::string> GetSnapShotTrace()
+static std::vector<TraceFileWithSize> GetSnapShotTrace()
 {
-    std::vector<std::string> result;
+    std::vector<TraceFileWithSize> result;
     const std::vector<std::string> tagGroups = {"scene_performance"};
     auto errorCode = OpenTrace(tagGroups);
     if (errorCode != TraceErrorCode::SUCCESS) {
@@ -615,7 +615,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_009, TestSize.Level0)
     TraceRetInfo ret = DumpTrace();
     ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS) << "errorCode: " << static_cast<int>(ret.errorCode);
     for (int i = 0; i < ret.outputFiles.size(); i++) {
-        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].c_str();
+        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].filename.c_str();
     }
     ASSERT_GE(ret.outputFiles.size(), 3); // compare file count
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
@@ -638,7 +638,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_010, TestSize.Level0)
     ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS) << "errorCode: " << static_cast<int>(ret.errorCode);
     ASSERT_EQ(ret.mode, TraceMode::OPEN | TraceMode::CACHE);
     for (int i = 0; i < ret.outputFiles.size(); i++) {
-        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].c_str();
+        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].filename.c_str();
     }
     ASSERT_GE(ret.outputFiles.size(), 3); // at least 3 slices
     // almost fully cover max 30s guaranteed duration
@@ -664,7 +664,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
     ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS) << "errorCode: " << static_cast<int>(ret.errorCode);
     ASSERT_EQ(ret.mode, TraceMode::OPEN | TraceMode::CACHE);
     for (int i = 0; i < ret.outputFiles.size(); i++) {
-        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].c_str();
+        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].filename.c_str();
     }
     ASSERT_GE(ret.outputFiles.size(), 2); // compare file count
     ASSERT_GE(ret.coverDuration, 7 * S_TO_MS); // coverDuration >= 7s
@@ -674,7 +674,7 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_011, TestSize.Level0)
     ASSERT_EQ(ret.errorCode, TraceErrorCode::SUCCESS) << "errorCode: " <<
         static_cast<int>(ret.errorCode);
     for (int i = 0; i < ret.outputFiles.size(); i++) {
-        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].c_str();
+        GTEST_LOG_(INFO) << "outputFiles:" << ret.outputFiles[i].filename.c_str();
     }
     ASSERT_TRUE(ret.outputFiles.size() >= 3); // compare file count
     ASSERT_GE(ret.coverDuration, 8 * S_TO_MS); // coverDuration >= 8s
@@ -735,18 +735,18 @@ HWTEST_F(HitraceDumpTest, DumpTraceTest_013, TestSize.Level0)
  */
 HWTEST_F(HitraceDumpTest, DumpTraceTest_014, TestSize.Level0)
 {
-    std::vector<std::string> outputFiles;
+    std::vector<TraceFileWithSize> outputFiles;
     outputFiles = GetRecordTrace();
     ASSERT_FALSE(outputFiles.empty());
-    ASSERT_TRUE(CheckBaseInfo(outputFiles[0])) << outputFiles[0];
+    ASSERT_TRUE(CheckBaseInfo(outputFiles[0].filename)) << outputFiles[0].filename;
 
     outputFiles = GetCacheTrace();
     ASSERT_FALSE(outputFiles.empty());
-    ASSERT_TRUE(CheckBaseInfo(outputFiles[0])) << outputFiles[0];
+    ASSERT_TRUE(CheckBaseInfo(outputFiles[0].filename)) << outputFiles[0].filename;
 
     outputFiles = GetSnapShotTrace();
     ASSERT_FALSE(outputFiles.empty());
-    ASSERT_TRUE(CheckBaseInfo(outputFiles[0])) << outputFiles[0];
+    ASSERT_TRUE(CheckBaseInfo(outputFiles[0].filename)) << outputFiles[0].filename;
 }
 
 /**
@@ -1241,47 +1241,17 @@ HWTEST_F(HitraceDumpTest, DumpTraceAsyncTest001, TestSize.Level2)
     ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
 
     std::function<void(TraceRetInfo)> func = [](TraceRetInfo traceInfo) {
-        off_t totalFileSz = 0;
-        for (auto& files : traceInfo.outputFiles) {
-            totalFileSz += GetFileSize(files);
-            GTEST_LOG_(INFO) << "output: " << files << " file size: " << GetFileSize(files);
+        EXPECT_EQ(traceInfo.errorCode, TraceErrorCode::SUCCESS);
+        EXPECT_GT(traceInfo.outputFiles.size(), 0);
+        for (auto& file : traceInfo.outputFiles) {
+            GTEST_LOG_(INFO) << "output: " << file.filename << " file size: " << file.fileSize;
+            EXPECT_EQ(file.fileSize, GetFileSize(file.filename));
         }
-        EXPECT_EQ(totalFileSz, traceInfo.fileSize);
     };
-    auto ret = DumpTraceAsync(0, 0, INT64_MAX, func);
+    auto ret = DumpTraceAsync(0, 0, func);
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
-    GTEST_LOG_(INFO) << "interface return file size :" << ret.fileSize;
     for (auto file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file :" << file;
-    }
-    // Close trace after async dump
-    ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
-}
-
-/**
- * @tc.name: DumpTraceAsyncTest002
- * @tc.desc: Test DumpTraceAsync func, filesizelimit parameter
- * @tc.type: FUNC
- */
-HWTEST_F(HitraceDumpTest, DumpTraceAsyncTest002, TestSize.Level2)
-{
-    const std::vector<std::string> tagGroups = {"scene_performance"};
-    ASSERT_TRUE(OpenTrace(tagGroups) == TraceErrorCode::SUCCESS);
-
-    std::function<void(TraceRetInfo)> func = [](TraceRetInfo traceInfo) {
-        EXPECT_EQ(traceInfo.errorCode, TraceErrorCode::SIZE_EXCEED_LIMIT);
-        off_t totalFileSz = 0;
-        for (auto& files : traceInfo.outputFiles) {
-            totalFileSz += GetFileSize(files);
-            GTEST_LOG_(INFO) << "output: " << files << " file size: " << GetFileSize(files);
-        }
-        EXPECT_EQ(totalFileSz, traceInfo.fileSize);
-    };
-    auto ret = DumpTraceAsync(0, 0, 100, func); // 100 : 100 bytes
-    EXPECT_EQ(ret.errorCode, TraceErrorCode::SIZE_EXCEED_LIMIT) << "errorCode: " << static_cast<int>(ret.errorCode);
-    GTEST_LOG_(INFO) << "interface return file size :" << ret.fileSize;
-    for (auto file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file :" << file;
+        GTEST_LOG_(INFO) << "interface return file :" << file.filename << " file size: " << file.fileSize;
     }
     // Close trace after async dump
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
@@ -1299,24 +1269,21 @@ HWTEST_F(HitraceDumpTest, DumpTraceAsyncTest003, TestSize.Level2)
 
     std::function<void(TraceRetInfo)> func = [](TraceRetInfo traceInfo) {
         EXPECT_EQ(traceInfo.errorCode, TraceErrorCode::SUCCESS);
-        off_t totalFileSz = 0;
-        for (auto& files : traceInfo.outputFiles) {
-            totalFileSz += GetFileSize(files);
-            GTEST_LOG_(INFO) << "output: " << files << " file size: " << GetFileSize(files);
+        EXPECT_GT(traceInfo.outputFiles.size(), 0);
+        for (auto& file : traceInfo.outputFiles) {
+            GTEST_LOG_(INFO) << "output: " << file.filename << " file size: " << file.fileSize;
+            EXPECT_EQ(file.fileSize, GetFileSize(file.filename));
         }
-        EXPECT_EQ(totalFileSz, traceInfo.fileSize);
     };
-    auto ret = DumpTraceAsync(0, 0, INT64_MAX, func);
+    auto ret = DumpTraceAsync(0, 0, func);
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS) << "errorCode: " << static_cast<int>(ret.errorCode);
-    GTEST_LOG_(INFO) << "interface return file size :" << ret.fileSize;
     for (auto file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file :" << file;
+        GTEST_LOG_(INFO) << "interface return file :" << file.filename << " file size: " << file.fileSize;
     }
-    ret = DumpTraceAsync(0, 0, INT64_MAX, func);
+    ret = DumpTraceAsync(0, 0, func);
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS) << "errorCode: " << static_cast<int>(ret.errorCode);
-    GTEST_LOG_(INFO) << "interface return file size :" << ret.fileSize;
     for (auto file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file :" << file;
+        GTEST_LOG_(INFO) << "interface return file :" << file.filename << " file size: " << file.fileSize;
     }
     // Close trace after async dump
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
@@ -1336,23 +1303,21 @@ HWTEST_F(HitraceDumpTest, DumpTraceAsyncTest004, TestSize.Level2)
     auto ret = DumpTrace(0, traceEndTime);
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
     for (auto& file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file :" << file;
+        GTEST_LOG_(INFO) << "interface return file :" << file.filename << " file size: " << file.fileSize;
     }
 
     std::function<void(TraceRetInfo)> func = [](TraceRetInfo traceInfo) {
         EXPECT_EQ(traceInfo.errorCode, TraceErrorCode::SUCCESS);
-        off_t totalFileSz = 0;
-        for (auto& files : traceInfo.outputFiles) {
-            totalFileSz += GetFileSize(files);
-            GTEST_LOG_(INFO) << "output: " << files << " file size: " << GetFileSize(files);
+        EXPECT_GT(traceInfo.outputFiles.size(), 0);
+        for (auto& file : traceInfo.outputFiles) {
+            GTEST_LOG_(INFO) << "output: " << file.filename << " file size: " << file.fileSize;
+            EXPECT_EQ(file.fileSize, GetFileSize(file.filename));
         }
-        EXPECT_EQ(totalFileSz, traceInfo.fileSize);
     };
-    ret = DumpTraceAsync(1, traceEndTime - 2, INT64_MAX, func); // 2 : 2 seconds
+    ret = DumpTraceAsync(1, traceEndTime - 2, func); // 2 : 2 seconds
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
-    GTEST_LOG_(INFO) << "interface return file size :" << ret.fileSize;
     for (auto& file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file :" << file;
+        GTEST_LOG_(INFO) << "interface return file :" << file.filename << " file size: " << file.fileSize;
     }
     // Close trace after async dump
     ASSERT_TRUE(CloseTrace() == TraceErrorCode::SUCCESS);
@@ -1373,19 +1338,16 @@ HWTEST_F(HitraceDumpTest, DumpTraceAsyncTest005, TestSize.Level2)
     std::function<void(TraceRetInfo)> func = [](TraceRetInfo traceInfo) {
         EXPECT_EQ(traceInfo.errorCode, TraceErrorCode::SUCCESS);
         EXPECT_EQ(traceInfo.outputFiles.size(), 2); // 2 : 2 files
-        off_t totalFileSz = 0;
-        for (auto& files : traceInfo.outputFiles) {
-            totalFileSz += GetFileSize(files);
-            GTEST_LOG_(INFO) << "output: " << files << " file size: " << GetFileSize(files);
+        for (auto& file : traceInfo.outputFiles) {
+            GTEST_LOG_(INFO) << "output: " << file.filename << " file size: " << file.fileSize;
+            EXPECT_EQ(file.fileSize, GetFileSize(file.filename));
         }
-        EXPECT_EQ(totalFileSz, traceInfo.fileSize);
     };
-    auto ret = DumpTraceAsync(8, 0, INT64_MAX, func); // 8 : 8 seconds
+    auto ret = DumpTraceAsync(8, 0, func); // 8 : 8 seconds
     EXPECT_EQ(ret.errorCode, TraceErrorCode::SUCCESS);
     EXPECT_EQ(ret.outputFiles.size(), 2); // 2 : 2 files
-    GTEST_LOG_(INFO) << "interface return file size :" << ret.fileSize;
     for (auto& file : ret.outputFiles) {
-        GTEST_LOG_(INFO) << "interface return file :" << file;
+        GTEST_LOG_(INFO) << "interface return file :" << file.filename << " file size: " << file.fileSize;
     }
     ASSERT_TRUE(CacheTraceOff() == TraceErrorCode::SUCCESS);
     // Close trace after async dump

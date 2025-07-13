@@ -53,6 +53,7 @@ constexpr int64_t ASYNC_DUMP_FILE_SIZE_ADDITION = 1024 * 1024; // 1MB
 uint64_t g_sliceMaxDuration;
 
 static bool g_isRootVer = IsRootVersion();
+uint64_t g_sliceMaxDuration = 30; // 30 : 30 seconds as default cache trace slice duration
 
 // use for control status of trace dump loop.
 std::atomic<bool> g_isDumpRunning(false);
@@ -61,12 +62,12 @@ std::atomic<bool> g_interruptCache(false);
 std::atomic<bool> g_readFlag(true);
 std::atomic<bool> g_writeFlag(true);
 
-std::vector<std::string> FilterLoopTraceResult(const std::vector<TraceFileInfo>& looptraceFiles)
+std::vector<TraceFileWithSize> FilterLoopTraceResult(const std::vector<TraceFileInfo>& looptraceFiles)
 {
-    std::vector<std::string> outputFiles = {};
+    std::vector<TraceFileWithSize> outputFiles = {};
     for (const auto& output : looptraceFiles) {
         if (output.isNewFile) {
-            outputFiles.emplace_back(output.filename);
+            outputFiles.push_back({output.filename, output.fileSize});
         }
     }
     return outputFiles;
@@ -389,7 +390,7 @@ bool TraceDumpExecutor::StartDumpTraceLoop(const TraceDumpParam& param)
     return true;
 }
 
-std::vector<std::string> TraceDumpExecutor::StopDumpTraceLoop()
+std::vector<TraceFileWithSize> TraceDumpExecutor::StopDumpTraceLoop()
 {
     g_isDumpRunning.store(false);
     while (!g_isDumpEnded.load()) {
@@ -558,7 +559,7 @@ void TraceDumpExecutor::DoProcessTraceDumpTask(std::shared_ptr<HitraceDumpPipe>&
             }
         }
     } else if (task.status == TraceDumpStatus::READ_DONE) {
-        if (task.code != TraceErrorCode::SUCCESS && task.code != TraceErrorCode::SIZE_EXCEED_LIMIT) {
+        if (task.code != TraceErrorCode::SUCCESS) {
             task.status = TraceDumpStatus::WRITE_DONE;
             auto writeRet = false;
             if (!task.hasSyncReturn) {
@@ -801,14 +802,11 @@ bool TraceDumpExecutor::DoReadRawTrace(TraceDumpTask& task)
         HILOG_ERROR(LOG_CORE, "DoReadRawTrace: strncpy_s failed.");
     }
     task.status = TraceDumpStatus::READ_DONE;
-    if (task.code == TraceErrorCode::SUCCESS && task.fileSize > task.fileSizeLimit) {
-        task.code = TraceErrorCode::SIZE_EXCEED_LIMIT;
-    }
     if (!UpdateTraceDumpTask(task)) {
         HILOG_ERROR(LOG_CORE, "DoReadRawTrace: update trace dump task failed.");
         return false;
     }
-    return task.code == TraceErrorCode::SUCCESS || task.code == TraceErrorCode::SIZE_EXCEED_LIMIT;
+    return task.code == TraceErrorCode::SUCCESS;
 }
 
 bool TraceDumpExecutor::DoWriteRawTrace(TraceDumpTask& task)
@@ -838,9 +836,6 @@ bool TraceDumpExecutor::DoWriteRawTrace(TraceDumpTask& task)
     task.code = ret.code;
     task.fileSize = static_cast<int64_t>(GetFileSize(std::string(task.outputFile)));
     task.status = TraceDumpStatus::WRITE_DONE;
-    if (task.code == TraceErrorCode::SUCCESS && task.fileSize > task.fileSizeLimit) {
-        task.code = TraceErrorCode::SIZE_EXCEED_LIMIT;
-    }
 #ifdef HITRACE_UNITTEST
     sleep(10); // 10 : sleep 10 seconds to construct a timeout task
 #endif
@@ -848,7 +843,7 @@ bool TraceDumpExecutor::DoWriteRawTrace(TraceDumpTask& task)
         HILOG_ERROR(LOG_CORE, "DoWriteRawTrace: update trace dump task failed.");
         return false;
     }
-    return task.code == TraceErrorCode::SUCCESS || task.code == TraceErrorCode::SIZE_EXCEED_LIMIT;
+    return task.code == TraceErrorCode::SUCCESS;
 }
 } // namespace Hitrace
 } // namespace HiviewDFX

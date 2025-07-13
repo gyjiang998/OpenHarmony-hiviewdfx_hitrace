@@ -36,8 +36,16 @@ constexpr int BYTE_PER_MB = 1024 * 1024;
 
 class TraceDumpExecutorTest : public testing::Test {
 public:
-    static void SetUpTestCase(void) {}
-    static void TearDownTestCase(void) {}
+    static void SetUpTestCase(void)
+    {
+        system("service_control stop hiview");
+    }
+
+    static void TearDownTestCase(void)
+    {
+        system("service_control start hiview");
+    }
+
     void SetUp() {}
     void TearDown() {}
 };
@@ -80,9 +88,10 @@ HWTEST_F(TraceDumpExecutorTest, TraceDumpExecutorTest001, TestSize.Level2)
     sleep(3);
     auto list = traceDumpExecutor.StopDumpTraceLoop();
     EXPECT_GT(list.size(), 0);
-    for (const auto& filename : list) {
-        GTEST_LOG_(INFO) << filename;
-        EXPECT_GT(GetFileSize(filename), 0);
+    for (const auto& file : list) {
+        GTEST_LOG_(INFO) << file.filename;
+        EXPECT_GT(file.fileSize, 0);
+        EXPECT_EQ(file.fileSize, GetFileSize(file.filename));
     }
     traceLoopThread.join();
     ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);

@@ -25,6 +25,7 @@
 #include "common_utils.h"
 #include "hitrace_define.h"
 #include "test_utils.h"
+#include "trace_file_utils.h"
 #include "securec.h"
 
 namespace OHOS {
@@ -214,25 +215,25 @@ bool GetDurationFromFileName(const std::string& fileName, uint64_t& duration)
     return true;
 }
 
-bool GetFileInfo(const TRACE_TYPE& traceType, const std::vector<std::string>& outputFiles,
+bool GetFileInfo(const TRACE_TYPE& traceType, const std::vector<TraceFileWithSize>& outputFiles,
     std::vector<FileWithInfo>& fileList)
 {
     struct stat fileStat;
     for (auto i = 0; i < outputFiles.size(); i++) {
-        if (outputFiles[i].substr(TRACE_FILE_DEFAULT_DIR.size(), tracePrefixMap[traceType].size()) ==
+        if (outputFiles[i].filename.substr(TRACE_FILE_DEFAULT_DIR.size(), tracePrefixMap[traceType].size()) ==
             tracePrefixMap[traceType]) {
             uint64_t duration = 0;
-            if (GetDurationFromFileName(outputFiles[i].substr(TRACE_FILE_DEFAULT_DIR.size(),
-                outputFiles[i].size() - TRACE_FILE_DEFAULT_DIR.size()), duration)) {
-                if (stat(outputFiles[i].c_str(), &fileStat) == 0) {
-                    fileList.push_back({outputFiles[i], fileStat.st_ctime, static_cast<uint64_t>(fileStat.st_size),
-                        duration});
+            if (GetDurationFromFileName(outputFiles[i].filename.substr(TRACE_FILE_DEFAULT_DIR.size(),
+                outputFiles[i].filename.size() - TRACE_FILE_DEFAULT_DIR.size()), duration)) {
+                if (stat(outputFiles[i].filename.c_str(), &fileStat) == 0) {
+                    fileList.push_back({outputFiles[i].filename, fileStat.st_ctime,
+                        static_cast<uint64_t>(fileStat.st_size), duration});
                 } else {
-                    GTEST_LOG_(INFO) << "stat file failed, file is " << outputFiles[i].c_str();
+                    GTEST_LOG_(INFO) << "stat file failed, file is " << outputFiles[i].filename.c_str();
                     return false;
                 }
             } else {
-                GTEST_LOG_(INFO) << "GetDurationFromFileName failed, file is " << outputFiles[i].c_str();
+                GTEST_LOG_(INFO) << "GetDurationFromFileName failed, file is " << outputFiles[i].filename.c_str();
                 return false;
             }
         }
@@ -243,16 +244,16 @@ bool GetFileInfo(const TRACE_TYPE& traceType, const std::vector<std::string>& ou
     return true;
 }
 
-std::vector<std::string> GetTraceFilesInDir(const TRACE_TYPE& traceType)
+std::vector<TraceFileWithSize> GetTraceFilesInDir(const TRACE_TYPE& traceType)
 {
-    std::vector<std::string> fileVec;
+    std::vector<TraceFileWithSize> fileVec;
     for (const auto &entry : std::filesystem::directory_iterator(TRACE_FILE_DEFAULT_DIR)) {
         if (!entry.is_regular_file()) {
             continue;
         }
         std::string fileName = entry.path().filename().string();
         if (fileName.substr(0, tracePrefixMap[traceType].size()) == tracePrefixMap[traceType]) {
-            fileVec.push_back(TRACE_FILE_DEFAULT_DIR + fileName);
+            fileVec.push_back({TRACE_FILE_DEFAULT_DIR + fileName, GetFileSize(TRACE_FILE_DEFAULT_DIR + fileName)});
         }
     }
     return fileVec;
@@ -594,7 +595,7 @@ HWTEST_F(HitraceSystemTest, CacheModeTest004, TestSize.Level0)
     sleep(10); // wait 10s
     retCode = CacheTraceOff();
     EXPECT_EQ(retCode, TraceErrorCode::SUCCESS) << "errorCode: " << static_cast<int>(retCode);
-    std::vector<std::string> fileVec = GetTraceFilesInDir(TRACE_TYPE::TRACE_CACHE);
+    std::vector<TraceFileWithSize> fileVec = GetTraceFilesInDir(TRACE_TYPE::TRACE_CACHE);
     std::vector<FileWithInfo> cacheFileList;
     EXPECT_TRUE(GetFileInfo(TRACE_TYPE::TRACE_CACHE, fileVec, cacheFileList));
     uint64_t totalFileSize = 0;

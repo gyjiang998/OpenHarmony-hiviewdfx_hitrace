@@ -116,7 +116,7 @@ public:
     bool PreCheckDumpTraceLoopStatus();
     // attention: StartXXXTraceLoop and StopXXXTraceLoop should be called in different threads.
     bool StartDumpTraceLoop(const TraceDumpParam& param);
-    std::vector<std::string> StopDumpTraceLoop();
+    std::vector<TraceFileWithSize> StopDumpTraceLoop();
     bool StartCacheTraceLoop(const TraceDumpParam& param, uint64_t totalFileSize, uint64_t sliceMaxDuration);
     void StopCacheTraceLoop();
     TraceDumpRet DumpTrace(const TraceDumpParam& param);
@@ -158,8 +158,8 @@ private:
     void ProcessNewTask(std::shared_ptr<HitraceDumpPipe>& dumpPipe, int& sleepCnt);
 
     std::string tracefsDir_ = "";
-    std::vector<TraceFileInfo> loopTraceFiles_;
-    std::vector<TraceFileInfo> cacheTraceFiles_;
+    std::vector<TraceFileInfo> loopTraceFiles_ = {};
+    std::vector<TraceFileInfo> cacheTraceFiles_ = {};
     std::vector<TraceDumpTask> traceDumpTaskVec_;
     std::mutex traceFileMutex_;
     std::mutex taskQueueMutex_;
