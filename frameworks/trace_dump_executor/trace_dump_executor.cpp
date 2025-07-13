@@ -50,6 +50,8 @@ constexpr int DEFAULT_CACHE_FILE_SIZE = 150 * 1024;
 constexpr uint64_t SYNC_RETURN_TIMEOUT_NS = 5000000000; // 5s
 constexpr int64_t ASYNC_DUMP_FILE_SIZE_ADDITION = 1024 * 1024; // 1MB
 
+uint64_t g_sliceMaxDuration;
+
 static bool g_isRootVer = IsRootVersion();
 uint64_t g_sliceMaxDuration = 30; // 30 : 30 seconds as default cache trace slice duration
 
@@ -558,6 +560,7 @@ void TraceDumpExecutor::DoProcessTraceDumpTask(std::shared_ptr<HitraceDumpPipe>&
         }
     } else if (task.status == TraceDumpStatus::READ_DONE) {
         if (task.code != TraceErrorCode::SUCCESS) {
+            task.status = TraceDumpStatus::WRITE_DONE;
             auto writeRet = false;
             if (!task.hasSyncReturn) {
                 writeRet = dumpPipe->WriteSyncReturn(task);
