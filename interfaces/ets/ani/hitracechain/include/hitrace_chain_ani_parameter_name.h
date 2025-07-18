@@ -26,6 +26,7 @@ constexpr uint64_t UINT64_T_PRO_DEFAULT_VALUE = 0;
 
 const std::string FUNC_NAME_GETLONG = "getLong";
 const std::string FUNC_NAME_UNBOXED = "unboxed";
+const std::string FUNC_NAME_CTOR = "<ctor>";
 const std::string CLASS_NAME_INT = "Lstd/core/Int;";
 const std::string CLASS_NAME_DOUBLE = "Lstd/core/Double;";
 const std::string CLASS_NAME_BIGINT = "Lescompat/BigInt;";

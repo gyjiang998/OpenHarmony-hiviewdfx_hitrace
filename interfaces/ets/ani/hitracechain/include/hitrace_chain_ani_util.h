@@ -36,6 +36,7 @@ public:
     static ani_object CreateBigInt(ani_env *env, uint64_t traceId);
     static ani_object createDoubleUint64(ani_env *env, uint64_t number);
     static ani_object createDoubleInt(ani_env *env, int number);
+    static bool InitAniClassMethod(ani_env *env);
 };
 } // namespace HiviewDFX
 } // namespace OHOS
