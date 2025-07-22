@@ -25,6 +25,71 @@ using namespace OHOS::HiviewDFX;
 #undef LOG_TAG
 #define LOG_TAG "HitraceUtilAni"
 
+static std::map<const char*, ani_ref> ANI_CLASS_MAP = {
+    {CLASS_NAME_BIGINT, nullptr},
+    {CLASS_NAME_INT, nullptr},
+};
+
+static std::map<const char*, ani_method> ANI_CLASS_METHOD_MAP = {
+    {"BigntGetLong", nullptr},
+    {"BigintConstructor", nullptr},
+    {"IntUnboxed", nullptr},
+    {"IntConstructor", nullptr},
+};
+
+static bool InitAniClass(ani_env *env)
+{
+    for (const auto &classPair : ANI_CLASS_MAP) {
+        ani_class cls {};
+        ani_ref globalClassRef {};
+        if (ANI_OK != env->FindClass(classPair.first, &cls) ||
+            ANI_OK != env->GlobalReference_Create(cls, &globalClassRef)) {
+            return false;
+        }
+        ANI_CLASS_MAP[classPair.first] = globalClassRef;
+    }
+    return true;
+}
+
+static bool InitBigintMethod(ani_env *env)
+{
+    ani_method getLong {};
+    if (ANI_OK != env->Class_FindMethod(static_cast<ani_class>(ANI_CLASS_MAP[CLASS_NAME_BIGINT]),
+        FUNC_NAME_GETLONG, ":l", &getLong)) {
+        return false;
+    }
+    ANI_CLASS_METHOD_MAP["BigintGetLong"] = getLong;
+    ani_method ctor {};
+    if (ANI_OK != env->Class_FindMethod(static_cast<ani_class>(ANI_CLASS_MAP[CLASS_NAME_BIGINT]),
+        FUNC_NAME_CTOR, "l:", &ctor)) {
+        return false;
+    }
+    ANI_CLASS_METHOD_MAP["BigintConstructor"] = ctor;
+    return true;
+}
+
+static bool InitIntMethod(ani_env *env)
+{
+    ani_method unboxed {};
+    if (ANI_OK != env->Class_FindMethod(static_cast<ani_class>(ANI_CLASS_MAP[CLASS_NAME_INT]),
+        FUNC_NAME_UNBOXED, ":i", &unboxed)) {
+        return false;
+    }
+    ANI_CLASS_METHOD_MAP["IntUnboxed"] = unboxed;
+    ani_method ctor {};
+    if (ANI_OK != env->Class_FindMethod(static_cast<ani_class>(ANI_CLASS_MAP[CLASS_NAME_INT]),
+        FUNC_NAME_CTOR, "i:", &ctor)) {
+        return false;
+    }
+    ANI_CLASS_METHOD_MAP["IntConstructor"] = ctor;
+    return true;
+}
+
+bool HiTraceChainAniUtil::InitAniClassMethod(ani_env *env)
+{
+    return InitAniClass(env) && InitBigintMethod(env) && InitIntMethod(env);
+}
+
 bool HiTraceChainAniUtil::IsRefUndefined(ani_env* env, ani_ref ref)
 {
     ani_boolean isUndefined = false;
@@ -54,17 +119,8 @@ ani_status HiTraceChainAniUtil::GetAniStringValue(ani_env* env, ani_ref aniStrRe
 ani_long HiTraceChainAniUtil::GetAniBigIntValue(ani_env* env, ani_ref elementRef)
 {
     ani_long aniLong = 0;
-    ani_class cls {};
-    if (env->FindClass(CLASS_NAME_BIGINT, &cls) != ANI_OK) {
-        HILOG_ERROR(LOG_CORE, "find class %{public}s failed", CLASS_NAME_BIGINT);
-        return aniLong;
-    }
-    ani_method getLongMethod {};
-    if (env->Class_FindMethod(cls, FUNC_NAME_GETLONG, ":l", &getLongMethod) != ANI_OK) {
-        HILOG_ERROR(LOG_CORE, "find method %{public}s failed", FUNC_NAME_GETLONG);
-        return aniLong;
-    }
-    if (env->Object_CallMethod_Long(static_cast<ani_object>(elementRef), getLongMethod, &aniLong) != ANI_OK) {
+    if (env->Object_CallMethod_Long(static_cast<ani_object>(elementRef),
+        ANI_CLASS_METHOD_MAP["BigintGetLong"], &aniLong) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "call method %{public}s failed", FUNC_NAME_GETLONG);
     }
     return aniLong;
@@ -74,7 +130,7 @@ ani_int HiTraceChainAniUtil::GetAniIntValue(ani_env* env, ani_ref elementRef)
 {
     ani_int aniInt = 0;
     ani_object intObj = static_cast<ani_object>(elementRef);
-    if (env->Object_CallMethodByName_Int(intObj, FUNC_NAME_UNBOXED, ":i", &aniInt) != ANI_OK) {
+    if (env->Object_CallMethod_Int(intObj, ANI_CLASS_METHOD_MAP["IntUnboxed"], &aniInt) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "call method %{public}s failed", FUNC_NAME_UNBOXED);
     }
     return aniInt;
@@ -95,18 +151,9 @@ ani_status HiTraceChainAniUtil::AniEnumToInt(ani_env* env, ani_enum_item enumIte
 ani_object HiTraceChainAniUtil::CreateAniBigInt(ani_env* env, uint64_t value)
 {
     ani_object bigIntObj = nullptr;
-    ani_class bigIntCls;
-    if (env->FindClass(CLASS_NAME_BIGINT, &bigIntCls) != ANI_OK) {
-        HILOG_ERROR(LOG_CORE, "find Class %{public}s failed", CLASS_NAME_BIGINT);
-        return bigIntObj;
-    }
-    ani_method createLongMethod;
-    if (env->Class_FindMethod(bigIntCls, "<ctor>", "l:", &createLongMethod) != ANI_OK) {
-        HILOG_ERROR(LOG_CORE, "find method %{public}s constructor failed", CLASS_NAME_BIGINT);
-        return bigIntObj;
-    }
     ani_long longNum = static_cast<ani_long>(value);
-    if (env->Object_New(bigIntCls, createLongMethod, &bigIntObj, longNum) != ANI_OK) {
+    if (env->Object_New(static_cast<ani_class>(ANI_CLASS_MAP[CLASS_NAME_BIGINT]),
+        ANI_CLASS_METHOD_MAP["BigintConstructor"], &bigIntObj, longNum) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "create object %{public}s failed", CLASS_NAME_BIGINT);
     }
     return bigIntObj;
@@ -115,18 +162,9 @@ ani_object HiTraceChainAniUtil::CreateAniBigInt(ani_env* env, uint64_t value)
 ani_object HiTraceChainAniUtil::CreateAniInt(ani_env* env, uint64_t value)
 {
     ani_object intObj = nullptr;
-    ani_class intCls;
-    if (env->FindClass(CLASS_NAME_INT, &intCls) != ANI_OK) {
-        HILOG_ERROR(LOG_CORE, "find class %{public}s failed", CLASS_NAME_INT);
-        return intObj;
-    }
-    ani_method createIntMethod;
-    if (env->Class_FindMethod(intCls, "<ctor>", "i:", &createIntMethod) != ANI_OK) {
-        HILOG_ERROR(LOG_CORE, "find method %{public}s constructor failed", CLASS_NAME_INT);
-        return intObj;
-    }
     ani_int intNum = static_cast<ani_int>(value);
-    if (env->Object_New(intCls, createIntMethod, &intObj, intNum) != ANI_OK) {
+    if (env->Object_New(static_cast<ani_class>(ANI_CLASS_MAP[CLASS_NAME_INT]),
+        ANI_CLASS_METHOD_MAP["IntConstructor"], &intObj, intNum) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "create object %{public}s failed", CLASS_NAME_INT);
     }
     return intObj;

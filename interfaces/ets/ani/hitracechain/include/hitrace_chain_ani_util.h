@@ -34,6 +34,7 @@ public:
     static ani_status AniEnumToInt(ani_env* env, ani_enum_item enumItem, int& value);
     static ani_object CreateAniBigInt(ani_env* env, uint64_t value);
     static ani_object CreateAniInt(ani_env* env, uint64_t value);
+    static bool InitAniClassMethod(ani_env *env);
 };
 } // namespace HiviewDFX
 } // namespace OHOS
