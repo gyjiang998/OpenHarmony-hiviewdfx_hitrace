@@ -18,6 +18,7 @@
 
 namespace OHOS {
 namespace HiviewDFX {
+const char* const FUNC_NAME_CTOR = "<ctor>";
 const char* const FUNC_NAME_GETLONG = "getLong";
 const char* const FUNC_NAME_UNBOXED = "unboxed";
 const char* const CLASS_NAME_INT = "std.core.Int";

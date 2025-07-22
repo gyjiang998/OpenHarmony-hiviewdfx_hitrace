@@ -308,6 +308,9 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm* vm, uint32_t* result)
     if (env->Namespace_BindNativeFunctions(ns, methods.data(), methods.size()) != ANI_OK) {
         return ANI_ERROR;
     };
+    if (!HiTraceChainAniUtil::InitAniClassMethod(env)) {
+        return ANI_ERROR;
+    }
     *result = ANI_VERSION_1;
     return ANI_OK;
 }
