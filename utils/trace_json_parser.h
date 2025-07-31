@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "hitrace_define.h"
+#include "nocopyable.h"
 
 namespace OHOS {
 namespace HiviewDFX {
@@ -70,10 +71,7 @@ private:
     void PrintParseResult();
 
     ~TraceJsonParser() = default;
-    TraceJsonParser(TraceJsonParser&) = delete;
-    TraceJsonParser(TraceJsonParser&&) = delete;
-    TraceJsonParser& operator=(const TraceJsonParser&) = delete;
-    TraceJsonParser&& operator=(const TraceJsonParser&&) = delete;
+    DISALLOW_COPY_AND_MOVE(TraceJsonParser);
 };
 } // namespace Hitrace
 } // namespace HiviewDFX
