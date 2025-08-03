@@ -185,14 +185,14 @@ ohos_unittest("HitraceDumpTest") {
   sources = [
     "$hitrace_frameworks_path/native/dynamic_buffer.cpp",
     "$hitrace_interfaces_path/native/innerkits/src/hitrace_dump.cpp",
+    "$hitrace_utils_path/file_ageing_utils.cpp",
     "hitrace_dump/hitrace_dump_test.cpp",
-    "$hitrace_utils_path/file_ageing_utils.cpp"
   ]
 
   cflags = [
     "-Dprivate=public",  #allow test code access private members
     "-Dprotected=public",  #allow test code access protected members
-    "-DHITRACE_UNITTEST"
+    "-DHITRACE_UNITTEST",
   ]
 
   include_dirs = [
@@ -211,10 +211,10 @@ ohos_unittest("HitraceDumpTest") {
     "$hitrace_frameworks_path/trace_source:trace_source",
     "$hitrace_interfaces_path/native/innerkits:hitrace_meter",
     "$hitrace_interfaces_path/native/innerkits:libhitrace_option",
+    "$hitrace_path/test/utils:hitrace_test_utils",
     "$hitrace_utils_path:hitrace_common_utils",
     "$hitrace_utils_path:hitrace_file_utils",
     "$hitrace_utils_path:hitrace_json_parser",
-    "$hitrace_path/test/utils:hitrace_test_utils",
   ]
 
   external_deps = [
@@ -238,8 +238,8 @@ ohos_unittest("HitraceAsyncDumpTimeoutTest") {
     "$hitrace_frameworks_path/trace_dump_executor/trace_dump_executor.cpp",
     "$hitrace_frameworks_path/trace_dump_executor/trace_dump_pipe.cpp",
     "$hitrace_interfaces_path/native/innerkits/src/hitrace_dump.cpp",
+    "$hitrace_utils_path/file_ageing_utils.cpp",
     "hitrace_dump/hitrace_async_dump_timeout_test.cpp",
-    "$hitrace_utils_path/file_ageing_utils.cpp"
   ]
 
   cflags = [ "-DHITRACE_UNITTEST" ]
@@ -349,11 +349,11 @@ ohos_unittest("HitraceMeterFfiTest") {
   module_out_path = module_output_path
 
   sources = [
-    "$hitrace_interfaces_path/native/innerkits/src/hitrace_meter.cpp",
-    "$hitrace_interfaces_path/cj/kits/ffi/src/hitracemeter_ffi.cpp",
     "$hitrace_interfaces_path/cj/kits/ffi/src/hitracechain_ffi.cpp",
     "$hitrace_interfaces_path/cj/kits/ffi/src/hitracechain_impl.cpp",
+    "$hitrace_interfaces_path/cj/kits/ffi/src/hitracemeter_ffi.cpp",
     "$hitrace_interfaces_path/cj/kits/ffi/src/hitracemeter_impl.cpp",
+    "$hitrace_interfaces_path/native/innerkits/src/hitrace_meter.cpp",
     "hitrace_meter/hitrace_meter_ffi_test.cpp",
     "hitrace_meter/hitrace_meter_test_utils.cpp",
   ]
@@ -385,17 +385,17 @@ ohos_unittest("HitraceOptionTest") {
 
   include_dirs = [
     "$hitrace_interfaces_path/native/innerkits/include",
-    "$hitrace_interfaces_path/native/innerkits/src/hitrace_option/hitrace_option.cpp"
+    "$hitrace_interfaces_path/native/innerkits/src/hitrace_option/hitrace_option.cpp",
   ]
 
   sources = [
     "$hitrace_interfaces_path/native/innerkits/src/hitrace_option/hitrace_option.cpp",
-    "hitrace_option/hitrace_option_test.cpp"
+    "hitrace_option/hitrace_option_test.cpp",
   ]
 
   external_deps = [
     "googletest:gtest_main",
-    "init:libbegetutil"
+    "init:libbegetutil",
   ]
   if (defined(ohos_lite)) {
     external_deps += [ "hilog_lite:hilog_lite" ]
@@ -418,8 +418,8 @@ ohos_unittest("HitraceCMDTest") {
   ]
 
   sources = [
-    "hitrace_cmd/hitrace_cmd_test.cpp",
     "$hitrace_cmd_path/hitrace_cmd.cpp",
+    "hitrace_cmd/hitrace_cmd_test.cpp",
   ]
 
   deps = [
@@ -490,8 +490,8 @@ ohos_unittest("HitraceDumpExecutorTest") {
   sources = [
     "$hitrace_frameworks_path/trace_dump_executor/trace_dump_executor.cpp",
     "$hitrace_frameworks_path/trace_dump_executor/trace_dump_pipe.cpp",
+    "$hitrace_utils_path/file_ageing_utils.cpp",
     "trace_dump_executor/trace_dump_executor_test.cpp",
-    "$hitrace_utils_path/file_ageing_utils.cpp"
   ]
 
   deps = [
@@ -521,14 +521,12 @@ ohos_unittest("HitraceAgeingTest") {
     "$hitrace_utils_path",
   ]
 
-  sources = [
-    "hitrace_utils/hitrace_ageing_test.cpp",
-  ]
+  sources = [ "hitrace_utils/hitrace_ageing_test.cpp" ]
 
   deps = [
+    "$hitrace_utils_path:hitrace_common_utils",
     "$hitrace_utils_path:hitrace_file_utils",
     "$hitrace_utils_path:hitrace_json_parser",
-    "$hitrace_utils_path:hitrace_common_utils",
   ]
 
   cflags = [
@@ -560,4 +558,35 @@ ohos_unittest("HitraceChainNDKTest") {
     "bounds_checking_function:libsec_shared",
     "googletest:gtest_main",
   ]
+}
+
+ohos_unittest("HitraceDumpExecutorMockTest") {
+  module_out_path = module_output_path
+
+  include_dirs = [
+    "$hitrace_common_path",
+    "$hitrace_frameworks_path/trace_dump_executor",
+    "$hitrace_frameworks_path/trace_source",
+    "$hitrace_interfaces_path/native/innerkits/include",
+    "$hitrace_utils_path",
+  ]
+
+  sources = [ "trace_dump_executor/trace_dump_executor_mock_test.cpp" ]
+
+  deps = [
+    "$hitrace_frameworks_path/trace_dump_executor:trace_dump_executor",
+    "$hitrace_frameworks_path/trace_source:trace_source",
+    "$hitrace_utils_path:hitrace_common_utils",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+  ]
+  if (defined(ohos_lite)) {
+    external_deps += [ "hilog_lite:hilog_lite" ]
+  } else {
+    external_deps += [ "hilog:libhilog" ]
+  }
 }

@@ -25,10 +25,11 @@ group("hitrace_unittest") {
   deps = [
     "unittest:HitraceAgeingTest",
     "unittest:HitraceAsyncDumpTimeoutTest",
-    "unittest:HitraceChainNDKTest",
     "unittest:HitraceCMDTest",
     "unittest:HitraceCTest",
+    "unittest:HitraceChainNDKTest",
     "unittest:HitraceCppTest",
+    "unittest:HitraceDumpExecutorMockTest",
     "unittest:HitraceDumpExecutorTest",
     "unittest:HitraceDumpTest",
     "unittest:HitraceEventTest",
