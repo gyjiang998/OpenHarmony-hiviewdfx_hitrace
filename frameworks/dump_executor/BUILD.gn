@@ -23,6 +23,7 @@ ohos_static_library("trace_dump_executor") {
   ]
   sources = [
     "trace_dump_executor.cpp",
+    "trace_dump_pipe.cpp",
   ]
 
   deps = [

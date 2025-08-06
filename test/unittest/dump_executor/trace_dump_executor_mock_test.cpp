@@ -127,6 +127,8 @@ public:
     MOCK_METHOD(shared_ptr<TraceEventFmtContent>, GetTraceEventFmt, (), (override));
     MOCK_METHOD(shared_ptr<TraceCmdLinesContent>, GetTraceCmdLines, (), (override));
     MOCK_METHOD(shared_ptr<TraceTgidsContent>, GetTraceTgids, (), (override));
+    MOCK_METHOD(shared_ptr<ITraceCpuRawRead>, GetTraceCpuRawRead, (const TraceDumpRequest& request), (override));
+    MOCK_METHOD(shared_ptr<ITraceCpuRawWrite>, GetTraceCpuRawWrite, (const uint64_t taskId), (override));
     MOCK_METHOD(bool, UpdateTraceFile, (const string& traceFilePath), (override));
 
     string GetTraceFilePath() override
@@ -166,6 +168,8 @@ protected:
         EXPECT_CALL(*mockTraceSource_, GetTraceTgids()).WillRepeatedly(Return(mockTgids_));
         EXPECT_CALL(*mockTraceSource_, GetTraceHeaderPage()).WillRepeatedly(Return(mockHeaderPage_));
         EXPECT_CALL(*mockTraceSource_, GetTracePrintkFmt()).WillRepeatedly(Return(mockPrintkFmt_));
+        EXPECT_CALL(*mockTraceSource_, GetTraceCpuRawRead(_)).WillRepeatedly(Return(nullptr));
+        EXPECT_CALL(*mockTraceSource_, GetTraceCpuRawWrite(_)).WillRepeatedly(Return(nullptr));
         EXPECT_CALL(*mockTraceSource_, UpdateTraceFile(_)).WillRepeatedly(Return(true));
         // 设置TraceContent的默认行为
         EXPECT_CALL(*mockFileHdr_, WriteTraceContent()).WillRepeatedly(Return(true));

@@ -32,6 +32,7 @@ ohos_unittest("HitraceDumpExecutorTest") {
 
   sources = [
     "$hitrace_frameworks_path/dump_executor/trace_dump_executor.cpp",
+    "$hitrace_frameworks_path/dump_executor/trace_dump_pipe.cpp",
     "$hitrace_utils_path/file_ageing_utils.cpp",
     "trace_dump_executor_test.cpp",
   ]
@@ -70,6 +71,7 @@ ohos_unittest("HitraceDumpExecutorMockTest") {
 
   sources = [
     "$hitrace_frameworks_path/dump_executor/trace_dump_executor.cpp",
+    "$hitrace_frameworks_path/dump_executor/trace_dump_pipe.cpp",
     "$hitrace_utils_path/file_ageing_utils.cpp",
     "trace_dump_executor_mock_test.cpp",
   ]

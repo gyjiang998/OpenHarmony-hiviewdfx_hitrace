@@ -312,6 +312,48 @@ TraceDumpRet CacheTraceDumpStrategy::Execute(std::shared_ptr<ITraceSource> trace
     return ret;
 }
 
+TraceDumpRet AsyncTraceReadStrategy::Execute(std::shared_ptr<ITraceSource> traceSource, const TraceDumpRequest& request)
+{
+    auto cpuRawRead = traceSource->GetTraceCpuRawRead(request);
+    if (!cpuRawRead->WriteTraceContent()) {
+        return {cpuRawRead->GetDumpStatus(), "", 0, 0, 0};
+    }
+
+    TraceDumpRet ret = {
+        .code = cpuRawRead->GetDumpStatus(),
+        .fileSize = static_cast<int64_t>(TraceBufferManager::GetInstance().GetTaskTotalUsedBytes(request.taskId)),
+        .traceStartTime = cpuRawRead->GetFirstPageTimeStamp(),
+        .traceEndTime = cpuRawRead->GetLastPageTimeStamp(),
+    };
+    auto tracefile = GenerateTraceFileNameByTraceTime(request.type, ret.traceStartTime, ret.traceEndTime);
+    if (strncpy_s(ret.outputFile, TRACE_FILE_LEN, tracefile.c_str(), TRACE_FILE_LEN - 1) != 0) {
+        HILOG_ERROR(LOG_CORE, "AsyncTraceReadStrategy: strncpy_s failed.");
+    }
+    HILOG_INFO(LOG_CORE, "AsyncTraceReadStrategy: trace file : %{public}s, file size : %{public}" PRId64,
+        ret.outputFile, ret.fileSize);
+    return ret;
+}
+
+TraceDumpRet AsyncTraceWriteStrategy::Execute(std::shared_ptr<ITraceSource> traceSource,
+    const TraceDumpRequest& request)
+{
+    struct TraceContentPtr traceContentPtr;
+    if (!CreateTraceContentPtr(traceSource, request, traceContentPtr)) {
+        HILOG_ERROR(LOG_CORE, "AsyncTraceWriteStrategy: CreateTraceContentPtr failed.");
+        return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0, 0};
+    }
+    PreTraceContentDump(traceContentPtr);
+    auto cpuRawWrite = traceSource->GetTraceCpuRawWrite(request.taskId);
+    if (!cpuRawWrite->WriteTraceContent()) {
+        return {TraceErrorCode::FILE_ERROR, "", 0, 0, 0};
+    }
+    AfterTraceContentDump(traceContentPtr);
+    TraceDumpRet ret = {
+        .code = TraceErrorCode::SUCCESS
+    };
+    return ret;
+}
+
 TraceDumpExecutor::TraceDumpExecutor()
 {
     if (!IsTraceMounted(tracefsDir_)) {
@@ -424,6 +466,229 @@ std::vector<TraceFileInfo> TraceDumpExecutor::GetCacheTraceFiles()
     return cacheFiles;
 }
 
+void TraceDumpExecutor::ReadRawTraceLoop()
+{
+    const std::string threadName = "ReadRawTraceLoop";
+    prctl(PR_SET_NAME, threadName.c_str());
+    HILOG_INFO(LOG_CORE, "ReadRawTraceLoop start.");
+    while (g_readFlag.load()) {
+        TraceDumpTask currentTask;
+        bool hasTask = false;
+        {
+            std::unique_lock<std::mutex> lck(taskQueueMutex_);
+            readCondVar_.wait(lck, [this]() {
+                return !g_readFlag.load() ||
+                    std::any_of(traceDumpTaskVec_.begin(), traceDumpTaskVec_.end(), [](const TraceDumpTask& task) {
+                        return task.status == TraceDumpStatus::START && task.code == TraceErrorCode::UNSET;
+                    });
+            });
+            if (!g_readFlag.load()) {
+                break;
+            }
+            auto it = std::find_if(traceDumpTaskVec_.begin(), traceDumpTaskVec_.end(), [](const TraceDumpTask& task) {
+                return task.status == TraceDumpStatus::START && task.code == TraceErrorCode::UNSET;
+            });
+            if (it != traceDumpTaskVec_.end()) {
+                currentTask = *it;
+                hasTask = true;
+            }
+        }
+        if (hasTask) {
+            HILOG_INFO(LOG_CORE, "ReadRawTraceLoop : start read trace of taskid[%{public}" PRIu64 "]",
+                currentTask.time);
+            if (!DoReadRawTrace(currentTask)) {
+                HILOG_WARN(LOG_CORE, "ReadRawTraceLoop : do read raw trace failed, taskid[%{public}" PRIu64 "]",
+                    currentTask.time);
+            } else {
+                HILOG_INFO(LOG_CORE, "ReadRawTraceLoop : read raw trace done, taskid[%{public}" PRIu64 "]",
+                    currentTask.time);
+                writeCondVar_.notify_one();
+            }
+        }
+    }
+    HILOG_INFO(LOG_CORE, "ReadRawTraceLoop end.");
+}
+
+void TraceDumpExecutor::WriteTraceLoop()
+{
+    const std::string threadName = "WriteTraceLoop";
+    prctl(PR_SET_NAME, threadName.c_str());
+    HILOG_INFO(LOG_CORE, "WriteTraceLoop start.");
+    while (g_writeFlag.load()) {
+        TraceDumpTask currentTask;
+        bool hasTask = false;
+        {
+            std::unique_lock<std::mutex> lck(taskQueueMutex_);
+            writeCondVar_.wait(lck, [this]() {
+                return !g_writeFlag.load() ||
+                    std::any_of(traceDumpTaskVec_.begin(), traceDumpTaskVec_.end(), [](const TraceDumpTask& task) {
+                        return task.status == TraceDumpStatus::READ_DONE || task.status == TraceDumpStatus::WAIT_WRITE;
+                    });
+            });
+            if (!g_writeFlag.load()) {
+                break;
+            }
+            auto it = std::find_if(traceDumpTaskVec_.begin(), traceDumpTaskVec_.end(), [](const TraceDumpTask& task) {
+                return task.status == TraceDumpStatus::READ_DONE || task.status == TraceDumpStatus::WAIT_WRITE;
+            });
+            if (it != traceDumpTaskVec_.end()) {
+                currentTask = *it;
+                hasTask = true;
+            }
+        }
+        if (hasTask) {
+            HILOG_INFO(LOG_CORE, "WriteTraceLoop : start write trace of taskid[%{public}" PRIu64 "]", currentTask.time);
+            if (!DoWriteRawTrace(currentTask)) {
+                HILOG_WARN(LOG_CORE, "WriteTraceLoop : do write raw trace failed, taskid[%{public}" PRIu64 "]",
+                    currentTask.time);
+            } else {
+                HILOG_INFO(LOG_CORE, "WriteTraceLoop : write raw trace done, taskid[%{public}" PRIu64 "]",
+                    currentTask.time);
+            }
+        }
+    }
+    HILOG_INFO(LOG_CORE, "WriteTraceLoop end.");
+}
+
+void TraceDumpExecutor::ProcessNewTask(std::shared_ptr<HitraceDumpPipe>& dumpPipe, int& sleepCnt)
+{
+    TraceDumpTask newTask;
+    if (dumpPipe->ReadTraceTask(200, newTask)) { // 200 : 200ms
+        std::lock_guard<std::mutex> lck(taskQueueMutex_);
+        traceDumpTaskVec_.push_back(newTask);
+        readCondVar_.notify_one();
+        sleepCnt = 0;
+    }
+}
+
+void TraceDumpExecutor::DoProcessTraceDumpTask(std::shared_ptr<HitraceDumpPipe>& dumpPipe, TraceDumpTask& task,
+    std::vector<TraceDumpTask>& completedTasks)
+{
+    uint64_t curBootTime = GetCurBootTime();
+    if (task.status == TraceDumpStatus::WRITE_DONE) {
+        if (task.hasSyncReturn && dumpPipe->WriteAsyncReturn(task)) { // Async return
+            completedTasks.push_back(task);
+        } else if (!task.hasSyncReturn && dumpPipe->WriteSyncReturn(task)) { // Sync return
+            task.hasSyncReturn = true;
+            if (curBootTime - task.time <= SYNC_RETURN_TIMEOUT_NS) {
+                completedTasks.push_back(task);
+            }
+        }
+    } else if (task.status == TraceDumpStatus::READ_DONE) {
+        if (task.code != TraceErrorCode::SUCCESS) {
+            task.status = TraceDumpStatus::WRITE_DONE;
+            auto writeRet = false;
+            if (!task.hasSyncReturn) {
+                writeRet = dumpPipe->WriteSyncReturn(task);
+            } else {
+                writeRet = dumpPipe->WriteAsyncReturn(task);
+            }
+            if (writeRet) {
+                completedTasks.push_back(task);
+            }
+        } else if (!task.hasSyncReturn && curBootTime - task.time > SYNC_RETURN_TIMEOUT_NS) { // write trace timeout
+            if (dumpPipe->WriteSyncReturn(task)) {
+                task.hasSyncReturn = true;
+                task.status = TraceDumpStatus::WAIT_WRITE;
+                writeCondVar_.notify_one();
+            }
+        }
+    }
+}
+
+void TraceDumpExecutor::TraceDumpTaskMonitor()
+{
+    auto dumpPipe = std::make_shared<HitraceDumpPipe>(false);
+    int sleepCnt = 0;
+    while (true) {
+        std::vector<TraceDumpTask> completedTasks;
+        {
+            std::lock_guard<std::mutex> lck(taskQueueMutex_);
+            for (auto& task : traceDumpTaskVec_) {
+                DoProcessTraceDumpTask(dumpPipe, task, completedTasks);
+            }
+            // Remove completed tasks
+            for (const auto& task : completedTasks) {
+                auto it = std::remove_if(traceDumpTaskVec_.begin(), traceDumpTaskVec_.end(),
+                    [&task](const TraceDumpTask& t) { return t.time == task.time; });
+                traceDumpTaskVec_.erase(it, traceDumpTaskVec_.end());
+            }
+            if (!traceDumpTaskVec_.empty()) {
+                sleepCnt = 0;
+            }
+        }
+        // Check for new tasks
+        ProcessNewTask(dumpPipe, sleepCnt);
+        sleep(1);
+        sleepCnt++;
+        if (sleepCnt >= 15 && IsTraceDumpTaskEmpty()) { // 15 : similar to 15 seconds
+            HILOG_INFO(LOG_CORE, "TraceDumpTaskMonitor : no task, dump process exit.");
+            g_readFlag.store(false);
+            g_writeFlag.store(false);
+            readCondVar_.notify_all();
+            writeCondVar_.notify_all();
+            break;
+        }
+    }
+}
+
+void TraceDumpExecutor::RemoveTraceDumpTask(const uint64_t time)
+{
+    std::lock_guard<std::mutex> lck(taskQueueMutex_);
+    auto it = std::remove_if(traceDumpTaskVec_.begin(), traceDumpTaskVec_.end(),
+        [time](const TraceDumpTask& task) { return task.time == time; });
+    if (it != traceDumpTaskVec_.end()) {
+        traceDumpTaskVec_.erase(it, traceDumpTaskVec_.end());
+        HILOG_INFO(LOG_CORE, "EraseTraceDumpTask: task removed from task list.");
+    } else {
+        HILOG_WARN(LOG_CORE, "EraseTraceDumpTask: task not found in task list.");
+    }
+}
+
+bool TraceDumpExecutor::UpdateTraceDumpTask(const TraceDumpTask& task)
+{
+    std::lock_guard<std::mutex> lck(taskQueueMutex_);
+    for (auto& dumpTask : traceDumpTaskVec_) {
+        if (dumpTask.time == task.time) {
+            // attention: avoid updating hasSyncReturn field, it is only used in monitor thread.
+            dumpTask.code = task.code;
+            dumpTask.status = task.status;
+            dumpTask.fileSize = task.fileSize;
+            dumpTask.traceStartTime = task.traceStartTime;
+            dumpTask.traceEndTime = task.traceEndTime;
+            if (strcpy_s(dumpTask.outputFile, sizeof(dumpTask.outputFile), task.outputFile) != 0) {
+                HILOG_ERROR(LOG_CORE, "UpdateTraceDumpTask: strcpy_s failed.");
+            }
+            HILOG_INFO(LOG_CORE, "UpdateTraceDumpTask: task id: %{public}" PRIu64 ", status: %{public}hhu, "
+                "file: %{public}s, filesize: %{public}" PRId64 ".",
+                task.time, task.status, task.outputFile, task.fileSize);
+            return true;
+        }
+    }
+    HILOG_WARN(LOG_CORE, "UpdateTraceDumpTask: task[%{public}" PRIu64 "] not found in lists.", task.time);
+    return false;
+}
+
+void TraceDumpExecutor::AddTraceDumpTask(const TraceDumpTask& task)
+{
+    std::lock_guard<std::mutex> lck(taskQueueMutex_);
+    traceDumpTaskVec_.emplace_back(task);
+    readCondVar_.notify_one();
+    HILOG_INFO(LOG_CORE, "AddTraceDumpTask: task added to the list.");
+}
+
+bool TraceDumpExecutor::IsTraceDumpTaskEmpty()
+{
+    std::lock_guard<std::mutex> lck(taskQueueMutex_);
+    return traceDumpTaskVec_.empty();
+}
+
+size_t TraceDumpExecutor::GetTraceDumpTaskCount()
+{
+    std::lock_guard<std::mutex> lck(taskQueueMutex_);
+    return traceDumpTaskVec_.size();
+}
+
 #ifdef HITRACE_UNITTEST
 void TraceDumpExecutor::ClearCacheTraceFiles()
 {
@@ -527,6 +792,86 @@ TraceDumpRet TraceDumpExecutor::DumpTraceInner(const TraceDumpParam& param, cons
 
     SetTraceDumpStrategy(std::make_unique<SnapshotTraceDumpStrategy>());
     return ExecuteDumpTrace(traceSource, request);
+}
+
+bool TraceDumpExecutor::DoReadRawTrace(TraceDumpTask& task)
+{
+    std::shared_ptr<ITraceSource> traceSource = nullptr;
+    if (tracefsDir_.empty()) {
+        HILOG_ERROR(LOG_CORE, "DoReadRawTrace : Trace fs path is empty.");
+        task.code = TraceErrorCode::TRACE_NOT_SUPPORTED;
+        return false;
+    }
+    if (IsHmKernel()) {
+        traceSource = std::make_shared<TraceSourceHM>(tracefsDir_, "");
+    } else {
+        traceSource = std::make_shared<TraceSourceLinux>(tracefsDir_, "");
+    }
+
+    TraceDumpRequest request = {
+        TraceDumpType::TRACE_SNAPSHOT,
+        0,
+        false,
+        task.traceStartTime,
+        task.traceEndTime,
+        task.time
+    };
+    SetTraceDumpStrategy(std::make_unique<AsyncTraceReadStrategy>());
+    auto ret = ExecuteDumpTrace(traceSource, request);
+    task.code = ret.code;
+    task.fileSize = ret.fileSize + ASYNC_DUMP_FILE_SIZE_ADDITION;
+    if (strncpy_s(task.outputFile, TRACE_FILE_LEN, ret.outputFile, TRACE_FILE_LEN - 1) != 0) {
+        HILOG_ERROR(LOG_CORE, "DoReadRawTrace: strncpy_s failed.");
+    }
+    task.status = TraceDumpStatus::READ_DONE;
+    if (task.code == TraceErrorCode::SUCCESS && task.fileSize > task.fileSizeLimit) {
+        task.isFileSizeOverLimit = true;
+    }
+    if (!UpdateTraceDumpTask(task)) {
+        HILOG_ERROR(LOG_CORE, "DoReadRawTrace: update trace dump task failed.");
+        return false;
+    }
+    return task.code == TraceErrorCode::SUCCESS;
+}
+
+bool TraceDumpExecutor::DoWriteRawTrace(TraceDumpTask& task)
+{
+    std::shared_ptr<ITraceSource> traceSource = nullptr;
+    if (tracefsDir_.empty()) {
+        HILOG_ERROR(LOG_CORE, "DoWriteRawTrace : Trace fs path is empty.");
+        task.code = TraceErrorCode::TRACE_NOT_SUPPORTED;
+        return false;
+    }
+    if (IsHmKernel()) {
+        traceSource = std::make_shared<TraceSourceHM>(tracefsDir_, task.outputFile);
+    } else {
+        traceSource = std::make_shared<TraceSourceLinux>(tracefsDir_, task.outputFile);
+    }
+
+    TraceDumpRequest request = {
+        TraceDumpType::TRACE_SNAPSHOT,
+        0,
+        false,
+        task.traceStartTime,
+        task.traceEndTime,
+        task.time
+    };
+    SetTraceDumpStrategy(std::make_unique<AsyncTraceWriteStrategy>());
+    auto ret = ExecuteDumpTrace(traceSource, request);
+    task.code = ret.code;
+    task.fileSize = static_cast<int64_t>(GetFileSize(std::string(task.outputFile)));
+    task.status = TraceDumpStatus::WRITE_DONE;
+    if (task.code == TraceErrorCode::SUCCESS && task.fileSize > task.fileSizeLimit) {
+        task.isFileSizeOverLimit = true;
+    }
+#ifdef HITRACE_UNITTEST
+    sleep(10); // 10 : sleep 10 seconds to construct a timeout task
+#endif
+    if (!UpdateTraceDumpTask(task)) {
+        HILOG_ERROR(LOG_CORE, "DoWriteRawTrace: update trace dump task failed.");
+        return false;
+    }
+    return task.code == TraceErrorCode::SUCCESS;
 }
 } // namespace Hitrace
 } // namespace HiviewDFX

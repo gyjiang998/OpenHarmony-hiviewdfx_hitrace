@@ -41,6 +41,8 @@ public:
     virtual std::shared_ptr<TraceEventFmtContent> GetTraceEventFmt() = 0;
     virtual std::shared_ptr<TraceCmdLinesContent> GetTraceCmdLines() = 0;
     virtual std::shared_ptr<TraceTgidsContent> GetTraceTgids() = 0;
+    virtual std::shared_ptr<ITraceCpuRawRead> GetTraceCpuRawRead(const TraceDumpRequest& request) = 0;
+    virtual std::shared_ptr<ITraceCpuRawWrite> GetTraceCpuRawWrite(const uint64_t taskId) = 0;
     virtual std::string GetTraceFilePath() = 0;
     virtual bool UpdateTraceFile(const std::string& traceFilePath) = 0;
 };
@@ -88,6 +90,16 @@ struct LinuxTraceSourceStrategy {
     {
         return std::make_shared<TraceTgidsContent>(fd, fs, file, false);
     }
+
+    static std::shared_ptr<ITraceCpuRawRead> CreateCpuRawRead(const std::string& fs, const TraceDumpRequest& req)
+    {
+        return std::make_shared<TraceCpuRawReadLinux>(fs, req);
+    }
+
+    static std::shared_ptr<ITraceCpuRawWrite> CreateCpuRawWrite(int fd, const std::string& file, uint64_t taskId)
+    {
+        return std::make_shared<TraceCpuRawWriteLinux>(fd, file, taskId);
+    }
 };
 
 struct HMTraceSourceStrategy {
@@ -133,6 +145,16 @@ struct HMTraceSourceStrategy {
     {
         return std::make_shared<TraceTgidsContent>(fd, fs, file, true);
     }
+
+    static std::shared_ptr<ITraceCpuRawRead> CreateCpuRawRead(const std::string& fs, const TraceDumpRequest& req)
+    {
+        return std::make_shared<TraceCpuRawReadHM>(fs, req);
+    }
+
+    static std::shared_ptr<ITraceCpuRawWrite> CreateCpuRawWrite(int fd, const std::string& file, uint64_t taskId)
+    {
+        return std::make_shared<TraceCpuRawWriteHM>(fd, file, taskId);
+    }
 };
 
 template <typename Strategy>
@@ -150,6 +172,8 @@ public:
     std::shared_ptr<TraceEventFmtContent> GetTraceEventFmt() override;
     std::shared_ptr<TraceCmdLinesContent> GetTraceCmdLines() override;
     std::shared_ptr<TraceTgidsContent> GetTraceTgids() override;
+    std::shared_ptr<ITraceCpuRawRead> GetTraceCpuRawRead(const TraceDumpRequest& request) override;
+    std::shared_ptr<ITraceCpuRawWrite> GetTraceCpuRawWrite(const uint64_t taskId) override;
     std::string GetTraceFilePath() override;
     bool UpdateTraceFile(const std::string& traceFilePath) override;
 

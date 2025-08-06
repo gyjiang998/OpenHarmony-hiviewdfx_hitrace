@@ -429,6 +429,231 @@ HWTEST_F(HitraceSourceTest, TraceSourceTest017, TestSize.Level2)
         GTEST_LOG_(ERROR) << "Delete test trace file failed.";
     }
 }
+
+/**
+ * @tc.name: TraceSourceTest018
+ * @tc.desc: Test TraceSourceLinux class GetTraceCpuRawRead function.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceSourceTest, TraceSourceTest018, TestSize.Level2)
+{
+    ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
+    std::string appArgs = "tags:sched,binder,ohos bufferSize:102400 overwrite:1";
+    EXPECT_EQ(OpenTrace(appArgs), TraceErrorCode::SUCCESS);
+    sleep(1);
+    std::shared_ptr<ITraceSource> traceSource = nullptr;
+    if (IsHmKernel()) {
+        traceSource = std::make_shared<TraceSourceHM>(TRACEFS_DIR, "");
+    } else {
+        traceSource = std::make_shared<TraceSourceLinux>(TRACEFS_DIR, "");
+    }
+    EXPECT_TRUE(traceSource != nullptr);
+    TraceDumpRequest request = { TraceDumpType::TRACE_SNAPSHOT, 0, false, 0, std::numeric_limits<uint64_t>::max(), 1 };
+    auto traceCpuRawRead = traceSource->GetTraceCpuRawRead(request);
+    EXPECT_TRUE(traceCpuRawRead != nullptr);
+    EXPECT_TRUE(traceCpuRawRead->WriteTraceContent());
+    EXPECT_GT(TraceBufferManager::GetInstance().GetTaskTotalUsedBytes(1), 0);
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(1);
+    ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
+}
+
+/**
+ * @tc.name: TraceSourceTest019
+ * @tc.desc: Test TraceSourceLinux class GetTraceCpuRawWrite function.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceSourceTest, TraceSourceTest019, TestSize.Level2)
+{
+    ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
+    std::string appArgs = "tags:sched,binder,ohos bufferSize:102400 overwrite:1";
+    EXPECT_EQ(OpenTrace(appArgs), TraceErrorCode::SUCCESS);
+    sleep(1);
+    std::shared_ptr<ITraceSource> traceSourceRead = nullptr;
+    std::shared_ptr<ITraceSource> traceSourceWrite = nullptr;
+    if (IsHmKernel()) {
+        traceSourceRead = std::make_shared<TraceSourceHM>(TRACEFS_DIR, "");
+        traceSourceWrite = std::make_shared<TraceSourceHM>(TRACEFS_DIR, TEST_TRACE_TEMP_FILE);
+    } else {
+        traceSourceRead = std::make_shared<TraceSourceLinux>(TRACEFS_DIR, "");
+        traceSourceWrite = std::make_shared<TraceSourceLinux>(TRACEFS_DIR, TEST_TRACE_TEMP_FILE);
+    }
+    EXPECT_TRUE(traceSourceRead != nullptr);
+    EXPECT_TRUE(traceSourceWrite != nullptr);
+    TraceDumpRequest request = { TraceDumpType::TRACE_SNAPSHOT, 0, false, 0, std::numeric_limits<uint64_t>::max(), 1 };
+    auto traceCpuRawRead = traceSourceRead->GetTraceCpuRawRead(request);
+    EXPECT_TRUE(traceCpuRawRead != nullptr);
+    EXPECT_TRUE(traceCpuRawRead->WriteTraceContent());
+    EXPECT_GT(TraceBufferManager::GetInstance().GetTaskTotalUsedBytes(1), 0);
+    auto traceCpuRawWrite = traceSourceWrite->GetTraceCpuRawWrite(1);
+    EXPECT_TRUE(traceCpuRawWrite != nullptr);
+    EXPECT_TRUE(traceCpuRawWrite->WriteTraceContent());
+    EXPECT_GT(GetFileSize(TEST_TRACE_TEMP_FILE), 0);
+    EXPECT_EQ(traceCpuRawRead->GetDumpStatus(), TraceErrorCode::SUCCESS);
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(1);
+    ASSERT_EQ(CloseTrace(), TraceErrorCode::SUCCESS);
+    if (remove(TEST_TRACE_TEMP_FILE) != 0) {
+        GTEST_LOG_(ERROR) << "Delete test trace file failed.";
+    }
+}
+
+/**
+ * @tc.name: TraceBufferManagerTest01
+ * @tc.desc: Test TraceBufferManager class AllocateBlock/GetTaskBuffers/GetCurrentTotalSize function.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceSourceTest, TraceBufferManagerTest01, TestSize.Level2)
+{
+    const uint64_t taskId = 1;
+    TraceBufferManager::GetInstance().AllocateBlock(taskId, 0);
+    EXPECT_EQ(TraceBufferManager::GetInstance().GetCurrentTotalSize(), DEFAULT_BLOCK_SZ);
+    TraceBufferManager::GetInstance().AllocateBlock(taskId, 0);
+    EXPECT_EQ(TraceBufferManager::GetInstance().GetCurrentTotalSize(), DEFAULT_BLOCK_SZ * 2); // 2 : 2 blocks
+    auto buffers = TraceBufferManager::GetInstance().GetTaskBuffers(1);
+    EXPECT_EQ(buffers.size(), 2);
+    for (auto& buf : buffers) {
+        EXPECT_NE(buf->data.data(), nullptr);
+        EXPECT_EQ(buf->usedBytes, 0);
+    }
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(taskId);
+}
+
+/**
+ * @tc.name: TraceBufferManagerTest02
+ * @tc.desc: Test TraceBufferManager class with multiple tasks and buffer sizes.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceSourceTest, TraceBufferManagerTest02, TestSize.Level2)
+{
+    // 测试多个任务的内存分配
+    const uint64_t taskId1 = 1;
+    const uint64_t taskId2 = 2;
+
+    // 为不同任务分配不同大小的缓冲区
+    TraceBufferManager::GetInstance().AllocateBlock(taskId1, 0);
+    TraceBufferManager::GetInstance().AllocateBlock(taskId2, 0);
+
+    // 验证任务1的缓冲区
+    auto buffers1 = TraceBufferManager::GetInstance().GetTaskBuffers(taskId1);
+    EXPECT_EQ(buffers1.size(), 1);
+    EXPECT_NE(buffers1.front()->data.data(), nullptr);
+    EXPECT_EQ(buffers1.front()->usedBytes, 0);
+
+    // 验证任务2的缓冲区
+    auto buffers2 = TraceBufferManager::GetInstance().GetTaskBuffers(taskId2);
+    EXPECT_EQ(buffers2.size(), 1);
+    EXPECT_NE(buffers2.front()->data.data(), nullptr);
+    EXPECT_EQ(buffers2.front()->usedBytes, 0);
+
+    // 验证总大小
+    size_t totalSize = TraceBufferManager::GetInstance().GetCurrentTotalSize();
+    EXPECT_EQ(totalSize, DEFAULT_BLOCK_SZ * 2); // 2 : 2 blocks
+
+    // 清理测试数据
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(taskId1);
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(taskId2);
+}
+
+/**
+ * @tc.name: TraceBufferManagerTest03
+ * @tc.desc: Test TraceBufferManager class with buffer size limits and overflow.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceSourceTest, TraceBufferManagerTest03, TestSize.Level2)
+{
+    const uint64_t taskId = 1;
+
+    // 测试正常大小分配
+    TraceBufferManager::GetInstance().AllocateBlock(taskId, 0);
+    auto buffers = TraceBufferManager::GetInstance().GetTaskBuffers(taskId);
+    EXPECT_EQ(buffers.size(), 1);
+    EXPECT_NE(buffers.front()->data.data(), nullptr);
+
+    // 测试溢出大小分配
+    for (int i = 0; i < 50; i++) { // 50 : try to allocate 50 blocks , 500MB
+        TraceBufferManager::GetInstance().AllocateBlock(taskId, 0);
+    }
+    buffers = TraceBufferManager::GetInstance().GetTaskBuffers(taskId);
+    EXPECT_EQ(buffers.size(), DEFAULT_MAX_TOTAL_SZ / DEFAULT_BLOCK_SZ);
+
+    // 验证总大小限制
+    size_t totalSize = TraceBufferManager::GetInstance().GetCurrentTotalSize();
+    EXPECT_LE(totalSize, DEFAULT_MAX_TOTAL_SZ);  // 总大小不应超过最大限制的两倍
+
+    // 清理测试数据
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(taskId);
+}
+
+/**
+ * @tc.name: TraceBufferManagerTest04
+ * @tc.desc: Test TraceBufferManager class with task buffer reuse and cleanup.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceSourceTest, TraceBufferManagerTest04, TestSize.Level2)
+{
+    const uint64_t taskId = 1;
+
+    // 第一次分配
+    TraceBufferManager::GetInstance().AllocateBlock(taskId, 0);
+    auto buffers1 = TraceBufferManager::GetInstance().GetTaskBuffers(taskId);
+    EXPECT_EQ(buffers1.size(), 1);
+
+    // 清理缓冲区
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(taskId);
+    auto buffers2 = TraceBufferManager::GetInstance().GetTaskBuffers(taskId);
+    EXPECT_EQ(buffers2.size(), 0);
+
+    // 重新分配
+    TraceBufferManager::GetInstance().AllocateBlock(taskId, 0);
+    auto buffers3 = TraceBufferManager::GetInstance().GetTaskBuffers(taskId);
+    EXPECT_EQ(buffers3.size(), 1);
+    EXPECT_NE(buffers3.front()->data.data(), nullptr);
+    EXPECT_EQ(buffers3.front()->usedBytes, 0);
+
+    // 验证总大小
+    size_t totalSize = TraceBufferManager::GetInstance().GetCurrentTotalSize();
+    EXPECT_EQ(totalSize, DEFAULT_BLOCK_SZ);
+
+    // 清理测试数据
+    TraceBufferManager::GetInstance().ReleaseTaskBlocks(taskId);
+}
+
+/**
+ * @tc.name: TraceBufferManagerTest05
+ * @tc.desc: Test TraceBufferManager class with multi-thread buffer allocation.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HitraceSourceTest, TraceBufferManagerTest05, TestSize.Level2)
+{
+    const int threadCount = 10;
+    const int allocPerThread = 5;
+    std::vector<std::thread> threads;
+    std::atomic<int> successCount(0);
+    for (int i = 0; i < threadCount; i++) {
+        threads.emplace_back([i, &successCount]() {
+            const uint64_t taskId = i + 1;
+            int allocCount = 0;
+            for (int j = 0; j < allocPerThread; j++) {
+                auto block = TraceBufferManager::GetInstance().AllocateBlock(taskId, 0);
+                if (block != nullptr) {
+                    allocCount++;
+                }
+            }
+            auto buffers = TraceBufferManager::GetInstance().GetTaskBuffers(taskId);
+            EXPECT_EQ(buffers.size(), allocCount);
+
+            successCount += allocCount;
+        });
+    }
+    for (auto& thread : threads) {
+        thread.join();
+    }
+    size_t totalSize = TraceBufferManager::GetInstance().GetCurrentTotalSize();
+    EXPECT_LE(totalSize, DEFAULT_MAX_TOTAL_SZ);
+    EXPECT_LE(successCount.load() * DEFAULT_BLOCK_SZ, DEFAULT_MAX_TOTAL_SZ);
+    for (int i = 0; i < threadCount; i++) {
+        TraceBufferManager::GetInstance().ReleaseTaskBlocks(i + 1);
+    }
+}
 } // namespace
 } // namespace Hitrace
 } // namespace HiviewDFX

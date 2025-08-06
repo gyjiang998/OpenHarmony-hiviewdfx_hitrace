@@ -123,6 +123,18 @@ std::shared_ptr<TraceTgidsContent> TraceSource<Strategy>::GetTraceTgids()
 }
 
 template <typename Strategy>
+std::shared_ptr<ITraceCpuRawRead> TraceSource<Strategy>::GetTraceCpuRawRead(const TraceDumpRequest& request)
+{
+    return Strategy::CreateCpuRawRead(tracefsPath_, request);
+}
+
+template <typename Strategy>
+std::shared_ptr<ITraceCpuRawWrite> TraceSource<Strategy>::GetTraceCpuRawWrite(const uint64_t taskId)
+{
+    return Strategy::CreateCpuRawWrite(traceFileFd_, traceFilePath_, taskId);
+}
+
+template <typename Strategy>
 std::string TraceSource<Strategy>::GetTraceFilePath()
 {
     return traceFilePath_;

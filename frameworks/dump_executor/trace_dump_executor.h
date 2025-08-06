@@ -21,9 +21,11 @@
 #include <queue>
 #include <string>
 #include <vector>
+#include <condition_variable>
 
 #include "hitrace_define.h"
 #include "nocopyable.h"
+#include "trace_dump_pipe.h"
 #include "trace_file_utils.h"
 #include "trace_source.h"
 
@@ -94,6 +96,16 @@ private:
         TraceContentPtr& traceContentPtr, TraceProcessResult& result, uint64_t& sliceDuration);
 };
 
+class AsyncTraceReadStrategy : public ITraceDumpStrategy {
+public:
+    TraceDumpRet Execute(std::shared_ptr<ITraceSource> traceSource, const TraceDumpRequest& request) override;
+};
+
+class AsyncTraceWriteStrategy : public ITraceDumpStrategy {
+public:
+    TraceDumpRet Execute(std::shared_ptr<ITraceSource> traceSource, const TraceDumpRequest& request) override;
+};
+
 class TraceDumpExecutor final {
 public:
     static TraceDumpExecutor& GetInstance()
@@ -112,6 +124,17 @@ public:
 
     std::vector<TraceFileInfo> GetCacheTraceFiles();
 
+    // attention: ReadRawTraceLoop, WriteTraceLoop and TraceDumpTaskMonitor should be called in different threads.
+    void ReadRawTraceLoop();
+    void WriteTraceLoop();
+    void TraceDumpTaskMonitor();
+
+    void RemoveTraceDumpTask(const uint64_t time);
+    bool UpdateTraceDumpTask(const TraceDumpTask& task);
+    void AddTraceDumpTask(const TraceDumpTask& task);
+    bool IsTraceDumpTaskEmpty();
+    size_t GetTraceDumpTaskCount();
+
 #ifdef HITRACE_UNITTEST
     void ClearCacheTraceFiles();
     void InitDumpTraceLoopStatus();
@@ -124,11 +147,22 @@ private:
     TraceDumpRet ExecuteDumpTrace(std::shared_ptr<ITraceSource> traceSource, const TraceDumpRequest& request);
     bool DoDumpTraceLoop(const TraceDumpParam& param, std::string& traceFile, bool isLimited);
     TraceDumpRet DumpTraceInner(const TraceDumpParam& param, const std::string& traceFile);
+    bool DoReadRawTrace(TraceDumpTask& task);
+    bool DoWriteRawTrace(TraceDumpTask& task);
+
+    // New helper functions for TraceDumpTaskMonitor
+    void DoProcessTraceDumpTask(std::shared_ptr<HitraceDumpPipe>& dumpPipe, TraceDumpTask& task,
+        std::vector<TraceDumpTask>& completedTasks);
+    void ProcessNewTask(std::shared_ptr<HitraceDumpPipe>& dumpPipe, int& sleepCnt);
 
     std::string tracefsDir_ = "";
     std::vector<TraceFileInfo> loopTraceFiles_ = {};
     std::vector<TraceFileInfo> cacheTraceFiles_ = {};
+    std::vector<TraceDumpTask> traceDumpTaskVec_ = {};
     std::mutex traceFileMutex_;
+    std::mutex taskQueueMutex_;
+    std::condition_variable readCondVar_;
+    std::condition_variable writeCondVar_;
     std::unique_ptr<ITraceDumpStrategy> dumpStrategy_;
 };
 } // namespace Hitrace
