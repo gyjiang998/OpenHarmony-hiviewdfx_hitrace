@@ -21,8 +21,10 @@
 #include "hitrace_chain_ani.h"
 #include "hitrace_chain_ani_util.h"
 #include "hitrace_chain_ani_parameter_name.h"
+#include <ani_signature_builder.h>
 
 using namespace OHOS::HiviewDFX;
+using namespace arkts::ani_signature;
 #undef LOG_DOMAIN
 #define LOG_DOMAIN 0xD002D33
 
@@ -56,7 +58,7 @@ ani_object HiTraceChainAni::Begin(ani_env* env, ani_string nameAni, ani_object f
 static ani_status SetChainId(ani_env* env, HiTraceId& traceId, ani_object& hiTrace_object, ani_class cls)
 {
     ani_method chainIdSetter;
-    if (env->Class_FindMethod(cls, "<set>chainId", nullptr, &chainIdSetter) != ANI_OK) {
+    if (env->Class_FindMethod(cls, Builder::BuildSetterName("chainId").c_str(), nullptr, &chainIdSetter) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "find method %{public}s failed", CLASS_NAME_HITRACEID_CHAINID);
         return ANI_ERROR;
     }
@@ -72,7 +74,8 @@ static ani_status SetChainId(ani_env* env, HiTraceId& traceId, ani_object& hiTra
 static ani_status SetSpanId(ani_env* env, HiTraceId& traceId, ani_object& hiTrace_object, ani_class cls)
 {
     ani_method parentSpanIdSetter;
-    if (env->Class_FindMethod(cls, "<set>parentSpanId", nullptr, &parentSpanIdSetter) != ANI_OK) {
+    if (env->Class_FindMethod(cls, Builder::BuildSetterName("parentSpanId").c_str(),
+        nullptr, &parentSpanIdSetter) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "find method %{public}s failed", CLASS_NAME_HITRACEID_PARENTSSPANID);
         return ANI_ERROR;
     }
@@ -88,7 +91,7 @@ static ani_status SetSpanId(ani_env* env, HiTraceId& traceId, ani_object& hiTrac
 static ani_status SetParentSpanId(ani_env* env, HiTraceId& traceId, ani_object& hiTrace_object, ani_class cls)
 {
     ani_method spanIdSetter;
-    if (env->Class_FindMethod(cls, "<set>spanId", nullptr, &spanIdSetter) != ANI_OK) {
+    if (env->Class_FindMethod(cls, Builder::BuildSetterName("spanId").c_str(), nullptr, &spanIdSetter) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "find method %{public}s failed", CLASS_NAME_HITRACEID_SPANID);
         return ANI_ERROR;
     }
@@ -104,7 +107,7 @@ static ani_status SetParentSpanId(ani_env* env, HiTraceId& traceId, ani_object& 
 static ani_status SetFlags(ani_env* env, HiTraceId& traceId, ani_object& hiTrace_object, ani_class cls)
 {
     ani_method flagsSetter;
-    if (env->Class_FindMethod(cls, "<set>flags", nullptr, &flagsSetter) != ANI_OK) {
+    if (env->Class_FindMethod(cls, Builder::BuildSetterName("flags").c_str(), nullptr, &flagsSetter) != ANI_OK) {
         HILOG_ERROR(LOG_CORE, "find method %{public}s failed", CLASS_NAME_HITRACEID_FLAGS);
         return ANI_ERROR;
     }

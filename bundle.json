@@ -40,7 +40,8 @@
         "init",
         "napi",
         "zlib",
-        "runtime_core"
+        "runtime_core",
+        "runtime_core:ani_helpers"
       ]
     },
     "build": {
