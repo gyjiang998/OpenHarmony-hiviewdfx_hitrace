@@ -78,7 +78,7 @@ const int SAVED_CMDLINES_SIZE = 3072; // 3M
 const int BYTE_PER_MB = 1024 * 1024;
 constexpr int32_t MAX_RATIO_UNIT = 1000;
 constexpr uint32_t DURATION_TOLERANCE = 100;
-constexpr int DEFAULT_FULL_TRACE_LENGTH = 30;
+constexpr int32_t DEFAULT_FULL_TRACE_LENGTH = 30;
 constexpr uint64_t SNAPSHOT_MIN_REMAINING_SPACE = 300 * 1024 * 1024;     // 300M
 constexpr uint64_t DEFAULT_ASYNC_TRACE_SIZE = 50 * 1024 * 1024;          // 50M
 constexpr int HUNDRED_MILLISECONDS = 100 * 1000; // 100ms
@@ -409,9 +409,9 @@ bool SetTraceSetting(const TraceParams& traceParams, const std::map<std::string,
     return true;
 }
 
-TraceErrorCode SetTimeIntervalBoundary(int inputMaxDuration, uint64_t utTraceEndTime)
+TraceErrorCode SetTimeIntervalBoundary(uint64_t inputMaxDuration, uint64_t utTraceEndTime)
 {
-    uint64_t utNow = static_cast<uint64_t>(std::time(nullptr));
+    auto utNow = static_cast<uint64_t>(std::time(nullptr));
     if (utTraceEndTime >= utNow) {
         HILOG_WARN(LOG_CORE, "DumpTrace: Warning: traceEndTime is later than current time, set to current.");
         utTraceEndTime = 0;
@@ -1057,7 +1057,7 @@ void SetCmdTraceIntParams(const std::string& traceParamsStr, int& traceParams)
     }
 }
 
-void SetDestTraceTimeAndDuration(int maxDuration, const uint64_t& utTraceEndTime)
+void SetDestTraceTimeAndDuration(uint32_t maxDuration, const uint64_t& utTraceEndTime)
 {
     if (utTraceEndTime == 0) {
         time_t currentTime;
@@ -1066,7 +1066,7 @@ void SetDestTraceTimeAndDuration(int maxDuration, const uint64_t& utTraceEndTime
     } else {
         g_utDestTraceEndTime = utTraceEndTime;
     }
-    if (maxDuration <= 0) {
+    if (maxDuration == 0 || maxDuration == UINT32_MAX) {
         maxDuration = DEFAULT_FULL_TRACE_LENGTH;
     }
     if (g_utDestTraceEndTime <= static_cast<uint64_t>(maxDuration)) {
@@ -1170,17 +1170,12 @@ void GetFileInCache(TraceRetInfo& traceRetInfo)
     }
 }
 
-bool CheckTraceDumpStatus(const int maxDuration, const uint64_t utTraceEndTime, TraceRetInfo& ret)
+bool CheckTraceDumpStatus(const uint64_t utTraceEndTime, TraceRetInfo& ret)
 {
     if (!IsTraceOpen() || IsRecordOn()) {
         HILOG_ERROR(LOG_CORE, "CheckTraceDumpStatus: WRONG_TRACE_MODE, current trace mode: %{public}u.",
             static_cast<uint32_t>(g_traceMode));
         ret.errorCode = WRONG_TRACE_MODE;
-        return false;
-    }
-    if (maxDuration < 0) {
-        HILOG_ERROR(LOG_CORE, "CheckTraceDumpStatus: Illegal input: maxDuration = %{public}d < 0.", maxDuration);
-        ret.errorCode = INVALID_MAX_DURATION;
         return false;
     }
 
@@ -1321,12 +1316,12 @@ TraceErrorCode CacheTraceOff()
     return SUCCESS;
 }
 
-TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
+TraceRetInfo DumpTrace(uint32_t maxDuration, uint64_t utTraceEndTime)
 {
     std::lock_guard<std::mutex> lock(g_traceMutex);
     TraceRetInfo ret;
     ret.mode = g_traceMode;
-    if (!CheckTraceDumpStatus(maxDuration, utTraceEndTime, ret)) {
+    if (!CheckTraceDumpStatus(utTraceEndTime, ret)) {
         return ret;
     }
     FileAgeingUtils::HandleAgeing(g_traceFileVec, TraceDumpType::TRACE_SNAPSHOT);
@@ -1357,13 +1352,13 @@ TraceRetInfo DumpTrace(int maxDuration, uint64_t utTraceEndTime)
     return ret;
 }
 
-TraceRetInfo DumpTraceAsync(int maxDuration, uint64_t utTraceEndTime, int64_t fileSizeLimit,
+TraceRetInfo DumpTraceAsync(uint32_t maxDuration, uint64_t utTraceEndTime, int64_t fileSizeLimit,
     std::function<void(TraceRetInfo)> asyncCallback)
 {
     std::lock_guard<std::mutex> lock(g_traceMutex);
     TraceRetInfo ret;
     ret.mode = g_traceMode;
-    if (!CheckTraceDumpStatus(maxDuration, utTraceEndTime, ret)) {
+    if (!CheckTraceDumpStatus(utTraceEndTime, ret)) {
         return ret;
     }
     FileAgeingUtils::HandleAgeing(g_traceFileVec, TraceDumpType::TRACE_SNAPSHOT);
