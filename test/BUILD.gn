@@ -30,6 +30,7 @@ group("hitrace_unittest") {
     "unittest:HitraceCTest",
     "unittest:HitraceChainNDKTest",
     "unittest:HitraceCppTest",
+    "unittest:HitraceDumpExecutorMockTest",
     "unittest:HitraceDumpExecutorTest",
     "unittest:HitraceDumpTest",
     "unittest:HitraceEventTest",

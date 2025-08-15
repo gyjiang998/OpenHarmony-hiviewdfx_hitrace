@@ -172,11 +172,11 @@ TraceDumpRet SnapshotTraceDumpStrategy::Execute(std::shared_ptr<ITraceSource> tr
     struct TraceContentPtr traceContentPtr;
     if (!CreateTraceContentPtr(traceSource, request, traceContentPtr)) {
         HILOG_ERROR(LOG_CORE, "SnapshotTraceDumpStrategy: CreateTraceContentPtr failed.");
-        return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0};
+        return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0, 0};
     }
     PreTraceContentDump(traceContentPtr);
     if (!traceContentPtr.cpuRaw->WriteTraceContent()) {
-        return {traceContentPtr.cpuRaw->GetDumpStatus(), "", 0, 0};
+        return {traceContentPtr.cpuRaw->GetDumpStatus(), "", 0, 0, 0};
     }
     AfterTraceContentDump(traceContentPtr);
 
@@ -202,16 +202,17 @@ bool RecordTraceDumpStrategy::ProcessTraceContent(std::shared_ptr<ITraceSource> 
         updatedRequest.traceEndTime = GetCurBootTime();
         traceContentPtr.cpuRaw = traceSource->GetTraceCpuRaw(updatedRequest);
         if (!traceContentPtr.cpuRaw->WriteTraceContent()) {
+            result = {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0};
             return false;
-        }
-        if (traceContentPtr.cpuRaw->IsOverFlow()) {
-            HILOG_INFO(LOG_CORE, "RecordTraceDumpStrategy: write trace content overflow.");
-            break;
         }
         result.code = traceContentPtr.cpuRaw->GetDumpStatus();
         result.traceFile = traceContentPtr.cpuRaw->GetTraceFilePath();
         result.traceStartTime = traceContentPtr.cpuRaw->GetFirstPageTimeStamp();
         result.traceEndTime = traceContentPtr.cpuRaw->GetLastPageTimeStamp();
+        if (traceContentPtr.cpuRaw->IsOverFlow()) {
+            HILOG_INFO(LOG_CORE, "RecordTraceDumpStrategy: write trace content overflow.");
+            break;
+        }
     }
     return true;
 }
@@ -225,7 +226,7 @@ TraceDumpRet RecordTraceDumpStrategy::Execute(std::shared_ptr<ITraceSource> trac
         struct TraceContentPtr traceContentPtr;
         if (!CreateTraceContentPtr(traceSource, request, traceContentPtr)) {
             HILOG_ERROR(LOG_CORE, "RecordTraceDumpStrategy: CreateTraceContentPtr failed.");
-            return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0};
+            return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0, 0};
         }
         PreTraceContentDump(traceContentPtr);
         if (!ProcessTraceContent(traceSource, request, traceContentPtr, result)) {
@@ -259,6 +260,7 @@ bool CacheTraceDumpStrategy::ProcessTraceContent(std::shared_ptr<ITraceSource> t
         uint64_t startTime = static_cast<uint64_t>(bts.tv_sec * S_TO_NS + bts.tv_nsec);
         sleep(1);
         if (!traceContentPtr.cpuRaw->WriteTraceContent()) {
+            result = {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0};
             return false;
         }
         clock_gettime(CLOCK_BOOTTIME, &bts);
@@ -281,12 +283,12 @@ TraceDumpRet CacheTraceDumpStrategy::Execute(std::shared_ptr<ITraceSource> trace
     const TraceDumpRequest& request)
 {
     int newFileCount = 1;
-    TraceProcessResult result = {};
+    TraceProcessResult result;
     uint64_t sliceDuration = 0;
     do {
         struct TraceContentPtr traceContentPtr;
         if (!CreateTraceContentPtr(traceSource, request, traceContentPtr)) {
-            return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0};
+            return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0, 0};
         }
         PreTraceContentDump(traceContentPtr);
         if (!ProcessTraceContent(traceSource, request, traceContentPtr, result, sliceDuration)) {
@@ -314,7 +316,7 @@ TraceDumpRet AsyncTraceReadStrategy::Execute(std::shared_ptr<ITraceSource> trace
 {
     auto cpuRawRead = traceSource->GetTraceCpuRawRead(request);
     if (!cpuRawRead->WriteTraceContent()) {
-        return {cpuRawRead->GetDumpStatus(), "", 0, 0};
+        return {cpuRawRead->GetDumpStatus(), "", 0, 0, 0};
     }
 
     TraceDumpRet ret = {
@@ -338,12 +340,12 @@ TraceDumpRet AsyncTraceWriteStrategy::Execute(std::shared_ptr<ITraceSource> trac
     struct TraceContentPtr traceContentPtr;
     if (!CreateTraceContentPtr(traceSource, request, traceContentPtr)) {
         HILOG_ERROR(LOG_CORE, "AsyncTraceWriteStrategy: CreateTraceContentPtr failed.");
-        return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0};
+        return {TraceErrorCode::WRITE_TRACE_INFO_ERROR, "", 0, 0, 0};
     }
     PreTraceContentDump(traceContentPtr);
     auto cpuRawWrite = traceSource->GetTraceCpuRawWrite(request.taskId);
     if (!cpuRawWrite->WriteTraceContent()) {
-        return {TraceErrorCode::FILE_ERROR, "", 0, 0};
+        return {TraceErrorCode::FILE_ERROR, "", 0, 0, 0};
     }
     AfterTraceContentDump(traceContentPtr);
     TraceDumpRet ret = {
@@ -698,6 +700,12 @@ void TraceDumpExecutor::ClearCacheTraceFiles()
 {
     std::lock_guard<std::mutex> lck(traceFileMutex_);
     cacheTraceFiles_.clear();
+}
+
+void TraceDumpExecutor::InitDumpTraceLoopStatus()
+{
+    g_isDumpRunning.store(false);
+    g_isDumpEnded.store(true);
 }
 #endif
 

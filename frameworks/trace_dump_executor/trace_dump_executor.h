@@ -61,10 +61,10 @@ struct TraceContentPtr {
 };
 
 struct TraceProcessResult {
-    TraceErrorCode code;
-    std::string traceFile;
-    uint64_t traceStartTime;
-    uint64_t traceEndTime;
+    TraceErrorCode code = TraceErrorCode::UNSET;
+    std::string traceFile = "";
+    uint64_t traceStartTime = 0;
+    uint64_t traceEndTime = 0;
 };
 
 class ITraceDumpStrategy {
@@ -138,6 +138,7 @@ public:
 
 #ifdef HITRACE_UNITTEST
     void ClearCacheTraceFiles();
+    void InitDumpTraceLoopStatus();
 #endif
 
 private:

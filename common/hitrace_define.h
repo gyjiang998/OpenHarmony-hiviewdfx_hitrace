@@ -58,12 +58,12 @@ enum TraceErrorCode : uint8_t {
 };
 
 struct TraceDumpRequest {
-    TraceDumpType type;
-    int fileSize; // bytes
-    bool limitFileSz;
-    uint64_t traceStartTime;
-    uint64_t traceEndTime;
-    uint64_t taskId;
+    TraceDumpType type = TraceDumpType::TRACE_SNAPSHOT;
+    int fileSize = 0; // bytes
+    bool limitFileSz = false;
+    uint64_t traceStartTime = 0;
+    uint64_t traceEndTime = 0;
+    uint64_t taskId = 0;
 };
 
 struct TraceRetInfo {
